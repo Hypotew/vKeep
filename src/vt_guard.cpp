@@ -11,7 +11,7 @@ namespace {
 volatile sig_atomic_t guarded_fd = -1;
 volatile sig_atomic_t switch_attempted = 0;
 
-// En mode VT_PROCESS, le noyau nous demande l'accord avant chaque changement de console.
+// In VT_PROCESS mode, the kernel asks for our approval before each console switch.
 void refuse_release(int) {
     const int saved_errno = errno;
     ioctl(guarded_fd, VT_RELDISP, 0);

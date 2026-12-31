@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Teste l'archive de release et les scripts d'installation, dans un dossier jetable.
+"""Tests the release archive and the install scripts, in a throwaway directory.
 
-Un faux sudo exécute les commandes avec le compte courant, et DESTDIR garde tout dans ce dossier.
+A fake sudo runs commands as the current user, and DESTDIR keeps everything in that directory.
 """
 import os
 import pty
@@ -31,7 +31,7 @@ def mode(path):
 
 
 def run_in_terminal(args, env):
-    """Lance un script dans un pseudo-terminal, pour passer par l'affichage complet."""
+    """Runs a script in a pseudo-terminal, to exercise the full display."""
     master, slave = pty.openpty()
     process = subprocess.Popen(args, env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
@@ -63,7 +63,7 @@ def main():
         binary = os.path.join(dest, "usr/local/bin/vkeep")
         pam = os.path.join(dest, "etc/pam.d/vkeep")
 
-        # Une copie du dépôt : la version compilée dans l'archive ne doit pas polluer build/.
+        # A copy of the repository: the version built into the archive must not pollute build/.
         source = os.path.join(tmp, "source")
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", "build", "__pycache__"))
         code, output = run(["make", "-C", source, "-j8", "VERSION=9.9.9", "dist"], env)
@@ -80,7 +80,7 @@ def main():
             check(f"l'archive contient {needed}", os.path.exists(os.path.join(unpacked, needed)))
         check("l'archive ne contient pas les sources", not os.path.exists(os.path.join(unpacked, "src")))
 
-        # Installation depuis l'archive
+        # Installing from the archive
         code, output = run([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
         check("install.sh réussit depuis l'archive", code == 0, output[-500:])
         check("install.sh annonce la version de l'archive", "vKeep 9.9.9" in output, output[:200])
@@ -95,7 +95,7 @@ def main():
         code, _ = run([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
         check("install.sh peut être relancé", code == 0)
 
-        # Désinstallation : les photos restent, sauf avec --purge
+        # Uninstalling: photos are kept, except with --purge
         os.makedirs(os.path.join(state, "vkeep"))
         photo = os.path.join(state, "vkeep", "photo.jpg")
         open(photo, "w").close()
@@ -119,20 +119,20 @@ def main():
         check("--purge --yes ne demande rien", code == 0 and not os.path.exists(os.path.join(state, "vkeep"))
               and not os.path.exists(os.path.dirname(config)))
 
-        # Depuis les sources
+        # From source
         code, output = run([os.path.join(source, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
         check("install.sh réussit depuis les sources", code == 0 and os.path.exists(binary), output[-500:])
         check("indique la compilation locale", "compilation locale" in output, output[:300])
         run([os.path.join(source, "scripts/uninstall.sh")], env)
 
-        # Affichage complet dans un terminal, avec le logo et le récapitulatif
+        # Full display in a terminal, with the logo and summary
         code, output = run_in_terminal([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
         check("affichage complet dans un terminal", code == 0 and "██╗" in output and "[4/4]" in output
               and "╭" in output and "vKeep est installé" in output, output[-400:])
         code, output = run_in_terminal([uninstall], env)
         check("désinstallation complète dans un terminal", code == 0 and "vKeep est désinstallé" in output, output[-300:])
 
-        # Cas d'erreur, sans rien installer
+        # Error cases, without installing anything
         code, output = run([os.path.join(unpacked, "scripts/install.sh"), "--inconnu"], env)
         check("rejette une option inconnue", code == 2 and not os.path.exists(binary))
         code, output = run([uninstall, "--inconnu"], env)

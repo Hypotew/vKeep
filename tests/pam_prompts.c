@@ -1,4 +1,4 @@
-// Module PAM de test : envoie des messages, puis demande un code avec une saisie visible.
+// Test PAM module: sends messages, then asks for a code with visible input.
 #include <security/pam_appl.h>
 #include <security/pam_modules.h>
 #include <stdlib.h>

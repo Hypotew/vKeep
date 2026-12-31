@@ -1,4 +1,4 @@
-// PID 1 de la VM de test : lance le verrou sur tty1 et rapporte l'état sur le port série.
+// PID 1 of the test VM: runs the lock on tty1 and reports state over the serial port.
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/vt.h>
@@ -28,7 +28,7 @@ static pid_t start_lock(const char* args) {
     setgid(1000);
     setuid(1000);
     char* const env[] = {"TERM=linux", "PATH=/usr/bin", "TZ=UTC", "XDG_STATE_HOME=/tmp/state", NULL};
-    // Arguments séparés par des virgules : la ligne de commande du noyau n'en passe qu'un.
+    // Comma-separated arguments: the kernel command line only passes one.
     char* argv[8] = {"vkeep"};
     int argc = 1;
     for (char* arg = strtok(strdup(args), ","); arg != NULL && argc < 7; arg = strtok(NULL, ","))
@@ -51,7 +51,7 @@ int main(void) {
     cfmakeraw(&raw);
     tcsetattr(serial, TCSANOW, &raw);
 
-    // Le noyau ignore Alt-Fn vers une console non allouée : sans ça, un refus ne prouverait rien.
+    // The kernel ignores Alt-Fn to an unallocated console: without this, a refusal would prove nothing.
     int second = open("/dev/tty2", O_RDWR | O_NOCTTY);
     dprintf(second, "\033[2J\033[HCONSOLE-2\n");
 
@@ -76,7 +76,7 @@ int main(void) {
             dprintf(serial, "\nVM: exit=%d signal=%d\n", WIFEXITED(status) ? WEXITSTATUS(status) : -1,
                     WIFSIGNALED(status) ? WTERMSIG(status) : 0);
             child = 0;
-            // Couleurs témoins : la capture montre si la palette normale est revenue.
+            // Reference colors: the screenshot shows whether the normal palette was restored.
             int first = open("/dev/tty1", O_RDWR | O_NOCTTY);
             dprintf(first, "\033[31mROUGE \033[32mVERT \033[34mBLEU \033[91mCLAIR\033[0m\n");
             close(first);

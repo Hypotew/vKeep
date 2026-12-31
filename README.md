@@ -1,36 +1,35 @@
-<p align="center"><img src="docs/logo.png" alt="Logo de vKeep : un cadenas dont le corps est une horloge" width="128"></p>
+<p align="center"><img src="docs/logo.png" alt="vKeep logo: a padlock whose body is a clock" width="128"></p>
 
 # vKeep
 
 [![CI](https://github.com/Hypotew/vKeep/actions/workflows/ci.yml/badge.svg)](https://github.com/Hypotew/vKeep/actions/workflows/ci.yml)
-[![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Le verrou de console Linux qui vous dit qui a essayé d'entrer.**
+**The Linux console lock that tells you who tried to get in.**
 
-vKeep protège vos consoles le temps de votre absence. Dans la lignée de `vlock`, il reste simple à
-utiliser, avec un écran soigné en plus. Et si quelqu'un tente sa chance, il le note et prend sa photo.
+vKeep protects your consoles while you are away. In the spirit of `vlock`, it stays simple to use, with
+a polished screen on top. And if someone tries their luck, it logs the attempt and takes their picture.
 
-![L'écran de verrouillage de vKeep](docs/screenshot.png)
+![The vKeep lock screen](docs/screenshot.png)
 
-## Fonctionnalités
+## Features
 
-- **Toutes vos consoles protégées** : avec `-a`, impossible de passer sur une autre console virtuelle.
-- **Photo des tentatives** : avec `-a`, chaque mauvais mot de passe et chaque changement de console
-  refusé déclenche une photo, sur une webcam détectée automatiquement.
-- **Alertes sur votre téléphone** : verrouillage, tentatives (avec la photo) et déverrouillage
-  arrivent en direct sur un salon Discord, où que vous soyez.
-- **Bilan au retour** : dès le déverrouillage, vous voyez ce qui s'est passé pendant votre absence.
-- **Un écran agréable à regarder** : logo en dégradé, grande horloge, et un affichage qui s'adapte à la
-  console comme aux terminaux graphiques.
-- **Aucun droit particulier** : vKeep tourne avec votre compte et vérifie le mot de passe via PAM,
-  le système d'authentification standard de Linux.
-- **Un verrou qui ne dépend pas de la caméra** : webcam absente ou en panne, il reste actif et
-  se déverrouille normalement.
+- **All your consoles protected**: with `-a`, switching to another virtual console is impossible.
+- **Photos of attempts**: with `-a`, every wrong password and every refused console switch triggers a
+  photo, using an automatically detected webcam.
+- **Alerts on your phone**: locking, attempts (with the photo) and unlocking show up live in a Discord
+  channel, wherever you are.
+- **A report when you return**: as soon as you unlock, you see what happened while you were away.
+- **A screen that is nice to look at**: gradient logo, large clock, and a display that adapts to both
+  the console and graphical terminals.
+- **No special privileges**: vKeep runs under your account and checks the password through PAM, the
+  standard Linux authentication system.
+- **A lock that does not depend on the camera**: if the webcam is missing or broken, the lock stays
+  active and unlocks normally.
 
 ## Installation
 
-Téléchargez la dernière archive depuis la page
-[Releases](https://github.com/Hypotew/vKeep/releases), puis :
+Download the latest archive from the [Releases](https://github.com/Hypotew/vKeep/releases) page, then:
 
 ```sh
 tar xzf vkeep-*-linux-x86_64.tar.gz
@@ -38,38 +37,40 @@ cd vkeep-*-linux-x86_64
 scripts/install.sh
 ```
 
-Le script installe `ffmpeg` s'il manque (`--no-camera` pour s'en passer), puis `vkeep` et son fichier
-PAM. Il demande votre mot de passe au moment voulu. Pour tout retirer : `scripts/uninstall.sh`, en
-ajoutant `--purge` pour supprimer aussi vos photos et votre journal.
+The script installs `ffmpeg` if it is missing (`--no-camera` to skip it), then `vkeep` and its PAM
+file. It asks for your password when needed. To remove everything, run `scripts/uninstall.sh`, adding
+`--purge` to also delete your photos, your log and your alert configuration.
 
-L'archive est compilée pour Linux x86_64 récent. Si le binaire ne démarre pas sur votre système, ou
-si vous préférez compiler vous-même, installez depuis les sources :
+The archive is built for recent x86_64 Linux systems. If the binary does not start on yours, or if you
+would rather compile it yourself, install from source:
 
 ```sh
 git clone https://github.com/Hypotew/vKeep.git
 vKeep/scripts/install.sh
 ```
 
-## Utilisation
+## Usage
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `vkeep` | Verrouille la console courante |
-| `vkeep -a` | Verrouille toutes les consoles virtuelles et photographie les tentatives |
-| `vkeep -a --camera=/dev/video2` | Pareil, avec la webcam de votre choix |
-| `vkeep --test-notify` | Envoie un message de test sur votre salon Discord |
+| `vkeep` | Locks the current console |
+| `vkeep -a` | Locks all virtual consoles and photographs attempts |
+| `vkeep -a --camera=/dev/video2` | Same, with the webcam of your choice |
+| `vkeep --test-notify` | Sends a test message to your Discord channel |
 
-Pour déverrouiller, saisissez le mot de passe de votre compte. `vkeep -a` doit être lancé depuis une
-console virtuelle (`Ctrl-Alt-F3`, par exemple), pas depuis un terminal graphique.
+To unlock, type your account password. `vkeep -a` must be run from a virtual console (`Ctrl-Alt-F3`,
+for example), not from a graphical terminal.
 
-## Alertes Discord
+vKeep's interface is currently in French.
 
-vKeep peut vous prévenir sur votre téléphone, via l'application Discord :
+## Discord alerts
 
-1. Créez un serveur Discord privé, avec un salon pour vKeep.
-2. Dans les paramètres du salon : **Intégrations** › **Webhooks** › **Nouveau webhook**, puis
-   **Copier l'URL du webhook**.
-3. Enregistrez-la, lisible par vous seul :
+vKeep can alert you on your phone, through the Discord app:
+
+1. Create a private Discord server, with a channel for vKeep.
+2. In the channel settings, go to **Integrations** › **Webhooks** › **New Webhook**, then
+   **Copy Webhook URL**.
+3. Save it so that only you can read it:
 
    ```sh
    mkdir -p ~/.config/vkeep
@@ -78,47 +79,47 @@ vKeep peut vous prévenir sur votre téléphone, via l'application Discord :
    vkeep --test-notify
    ```
 
-4. Pour être notifié de chaque message, réglez les notifications du salon sur **Tous les messages**.
+4. To be notified of every message, set the channel's notifications to **All Messages**.
 
-Vous recevez alors un message au verrouillage, un à chaque tentative (avec sa photo quand `-a` en
-prend une), et un au déverrouillage avec le bilan. Les envois se font en arrière-plan : sans réseau,
-le verrou fonctionne exactement pareil, et les erreurs sont notées dans `notify-errors.log`.
+You then receive a message on locking, one for each attempt (with its photo when `-a` takes one), and
+one on unlocking with the report. Messages are sent in the background: without a network connection,
+the lock works exactly the same, and errors are logged in `notify-errors.log`.
 
-L'URL du webhook permet à quiconque la connaît d'écrire dans votre salon : gardez-la pour vous. Si elle
-fuit, supprimez le webhook dans Discord et créez-en un autre.
+Anyone who knows the webhook URL can post to your channel, so keep it to yourself. If it leaks, delete
+the webhook in Discord and create a new one.
 
-## Vos données
+## Your data
 
-Les photos et le journal `attempts.log` restent sur votre machine, dans `~/.local/state/vkeep/`, un
-dossier accessible à vous seul. vKeep ne les supprime jamais : à vous de faire le tri.
+The photos and the `attempts.log` file stay on your machine, in `~/.local/state/vkeep/`, a directory
+only you can access. vKeep never deletes them: clearing them out is up to you.
 
-Sans alertes Discord, rien ne quitte votre machine. Avec, les messages et les photos des tentatives
-sont aussi envoyés à Discord, et conservés sur ses serveurs comme tout message du salon.
+Without Discord alerts, nothing leaves your machine. With them, messages and photos of attempts are
+also sent to Discord, and kept on its servers like any other message in the channel.
 
-Photographier une personne à son insu peut être illégal. Prévenez les personnes concernées, et
-renseignez-vous sur les règles en vigueur avant d'utiliser `-a` ailleurs que chez vous.
+Photographing people without their knowledge may be illegal. Inform the people concerned, and check the
+rules that apply before using `-a` anywhere other than at home.
 
-## Ce que vKeep ne protège pas
+## What vKeep does not protect
 
-Comme tout verrou logiciel, vKeep a ses limites :
+Like any software lock, vKeep has its limits:
 
-- **La session graphique** : vKeep protège les consoles. Dans un terminal graphique, seule cette
-  fenêtre est verrouillée, et le reste de votre bureau reste accessible.
-- **L'accès physique** : quelqu'un devant la machine peut toujours l'éteindre ou la redémarrer.
-  Ça n'ouvre pas votre session, mais le travail non enregistré est perdu, sans photo ni trace.
-- **Les raccourcis du noyau** : selon votre configuration, `Ctrl-Alt-Suppr` peut redémarrer la machine,
-  et `SysRq` peut arrêter vKeep. Pour un verrou plus solide, gardez `SysRq` limité (`kernel.sysrq=16`)
-  et désactivez le raccourci avec `sudo systemctl mask ctrl-alt-del.target`.
-- **Votre propre compte** : un programme lancé sous votre compte, par exemple via SSH, peut arrêter vKeep.
+- **The graphical session**: vKeep protects consoles. In a graphical terminal, only that window is
+  locked, and the rest of your desktop remains accessible.
+- **Physical access**: someone at the machine can always power it off or restart it. That does not open
+  your session, but unsaved work is lost, with no photo or trace.
+- **Kernel shortcuts**: depending on your configuration, `Ctrl-Alt-Del` can restart the machine, and
+  `SysRq` can kill vKeep. For a stronger lock, keep `SysRq` restricted (`kernel.sysrq=16`) and disable
+  the shortcut with `sudo systemctl mask ctrl-alt-del.target`.
+- **Your own account**: a program running under your account, for example over SSH, can stop vKeep.
 
-## Développement
+## Development
 
 ```sh
-make test       # tests dans un pseudo-terminal
-make coverage   # les mêmes, avec échec sous 80 % de lignes couvertes (nécessite uv)
-make vm-test    # vraies consoles dans une VM QEMU
+make test       # tests in a pseudo-terminal
+make coverage   # same tests, failing below 80% line coverage (requires uv)
+make vm-test    # real consoles in a QEMU VM
 ```
 
-## Licence
+## License
 
-Distribué sous licence [MIT](LICENSE).
+Distributed under the [MIT](LICENSE) license.

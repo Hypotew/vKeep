@@ -23,7 +23,7 @@ extern char** environ;
 
 namespace {
 
-constexpr int MAX_ALERTS_PER_LOCK = 30; // Discord limite les webhooks, et un insistant ne doit pas noyer le salon
+constexpr int MAX_ALERTS_PER_LOCK = 30; // Discord rate-limits webhooks, and a persistent intruder must not flood the channel
 constexpr std::size_t MAX_RUNNING = 8;
 #ifndef VKEEP_VERSION
 #define VKEEP_VERSION "dev"
@@ -63,7 +63,7 @@ std::string json_string(const std::string& text) {
     return out + '"';
 }
 
-// Chaîne entre guillemets pour un fichier de configuration de curl, et pour un nom de fichier de -F.
+// Quoted string for a curl config file, and for a file name in -F.
 std::string quoted(const std::string& text) {
     std::string out = "\"";
     for (const char c : text) {
@@ -83,7 +83,7 @@ std::string utc_timestamp() {
     return buffer.data();
 }
 
-// Le message au format de l'API Discord ; l'heure de l'embed s'affiche dans le fuseau du téléphone.
+// The message in Discord API format; the embed time is shown in the phone's time zone.
 std::string payload_json(const Alert& alert) {
     std::string embed = "{\"title\":" + json_string(alert.title) + ",\"color\":" + std::to_string(alert.color);
     if (!alert.description.empty())
@@ -120,7 +120,7 @@ NotifyConfig load_notify_config(const std::string& home) {
     config.path = config_directory(home) + "/config";
     std::ifstream file(config.path);
     if (!file)
-        return config; // pas de fichier : pas d'alertes, c'est le cas normal
+        return config; // no file means no alerts, which is the normal case
 
     struct stat info{};
     if (stat(config.path.c_str(), &info) == 0 && (info.st_mode & 077) != 0)
@@ -188,14 +188,14 @@ void Notifier::send(const Alert& alert, bool essential) {
         if (const pid_t pid = spawn(alert, false); pid > 0)
             running_.push_back(pid);
     } catch (const std::exception&) {
-        // Une alerte perdue vaut mieux qu'un verrou qui s'arrête.
+        // A lost alert is better than a lock that stops.
     }
 }
 
 void Notifier::poll() {
     std::erase_if(running_, [this](pid_t pid) {
         int status = 0;
-        // Jamais waitpid(-1) : PAM et la caméra attendent leurs propres processus.
+        // Never waitpid(-1): PAM and the camera wait for their own processes.
         if (waitpid(pid, &status, WNOHANG) != pid)
             return false;
         if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
@@ -215,8 +215,8 @@ int Notifier::send_and_wait(const Alert& alert) {
 }
 
 pid_t Notifier::spawn(const Alert& alert, bool to_terminal) {
-    // L'adresse du webhook est un secret : elle passe par un tube, jamais par la ligne de commande
-    // que tout le monde peut lire dans ps.
+    // The webhook URL is a secret: it goes through a pipe, never on the command line,
+    // which anyone can read with ps.
     std::string config = "silent\nshow-error\nfail\nmax-time = 20\nretry = 3\nretry-max-time = 90\noutput = /dev/null\n";
     config += "url = " + quoted(webhook_) + "\n";
     config += "form-string = " + quoted("payload_json=" + payload_json(alert)) + "\n";
@@ -234,7 +234,7 @@ pid_t Notifier::spawn(const Alert& alert, bool to_terminal) {
     if (!to_terminal)
         posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, error_log_.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
 
-    // Session à part : curl finit son envoi même après la sortie du verrou ou la fermeture du terminal.
+    // Separate session: curl finishes sending even after the lock exits or the terminal closes.
     sigset_t defaults;
     sigemptyset(&defaults);
     for (const int signum : {SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU, SIGPIPE, SIGHUP})
@@ -244,7 +244,7 @@ pid_t Notifier::spawn(const Alert& alert, bool to_terminal) {
     posix_spawnattr_setsigdefault(&attributes, &defaults);
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF | (to_terminal ? 0 : POSIX_SPAWN_SETSID));
 
-    // -q d'abord : un ~/.curlrc ne doit pas changer l'envoi.
+    // -q first: a ~/.curlrc must not alter the request.
     const char* const arguments[] = {"curl", "-q", "--config", "-", nullptr};
     pid_t pid = -1;
     const int status = posix_spawnp(&pid, "curl", &actions, &attributes, const_cast<char* const*>(arguments), environ);
@@ -257,7 +257,7 @@ pid_t Notifier::spawn(const Alert& alert, bool to_terminal) {
         return -1;
     }
 
-    // Quelques centaines d'octets : le tube les prend d'un coup, même si curl tarde à lire.
+    // A few hundred bytes: the pipe takes them all at once, even if curl is slow to read.
     const char* data = config.data();
     std::size_t left = config.size();
     while (left > 0) {
@@ -280,7 +280,7 @@ void Notifier::log_error(const std::string& message) const {
     localtime_r(&timestamp, &now);
     std::array<char, 32> stamp{};
     std::strftime(stamp.data(), stamp.size(), "%Y-%m-%dT%H:%M:%S%z", &now);
-    // Créé en 0600 comme celui où curl écrit : c'est le même fichier.
+    // Created with mode 0600, like the one curl writes to: it is the same file.
     const int fd = open(error_log_.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (fd < 0)
         return;

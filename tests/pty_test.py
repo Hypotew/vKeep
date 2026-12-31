@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests de bout en bout dans un pseudo-terminal, avec une vraie pile PAM de test.
+"""End-to-end tests in a pseudo-terminal, with a real test PAM stack.
 
-Le mot de passe de test est vérifié par pam_exec : le vrai compte n'est jamais touché.
+The test password is checked by pam_exec: the real account is never touched.
 """
 import fcntl
 import os
@@ -28,7 +28,7 @@ def check(name, condition, detail=""):
 
 
 class Session:
-    """Lance le verrou comme un shell le ferait : session et terminal propres."""
+    """Runs the lock as a shell would: with its own session and terminal."""
 
     def __init__(self, env, args=(), rows=30, cols=100, background=False):
         self.pid, self.master = pty.fork()
@@ -89,7 +89,7 @@ class Session:
         return True
 
     def stop(self):
-        """Ferme le terminal : une vraie sortie, qui laisse aussi gcov écrire ses compteurs."""
+        """Closes the terminal: a real exit, which also lets gcov write its counters."""
         try:
             os.close(self.master)
         except OSError:
@@ -109,7 +109,7 @@ def make_pam_dir(root):
         f.write(f"#!/bin/bash\nIFS= read -r -d '' p\n[ \"$p\" = '{PASSWORD}' ]\n")
     os.chmod(script, 0o755)
     with open(os.path.join(root, "vkeep"), "w") as f:
-        # pam_exec signale un échec comme une erreur système : pam_deny en fait un vrai refus.
+        # pam_exec reports a failure as a system error: pam_deny turns it into a real denial.
         f.write(f"auth [success=1 default=ignore] pam_exec.so quiet expose_authtok {script}\n"
                 "auth requisite pam_deny.so\nauth required pam_permit.so\n")
     slow = os.path.join(root, "slow.sh")
@@ -133,7 +133,7 @@ def main():
         make_pam_dir(root)
         env = {"VKEEP_TEST_PAM_DIR": root, "PATH": os.environ["PATH"], "TERM": "xterm-256color",
                "LANG": "C.UTF-8", "TZ": "UTC", "XDG_STATE_HOME": os.path.join(root, "state"),
-               # Jamais la vraie configuration : les tests posteraient sur le vrai salon.
+               # Never the real configuration: the tests would post to the real channel.
                "XDG_CONFIG_HOME": os.path.join(root, "no-config")}
         run_tests(env, root)
     print(f"\n{len(failures)} échec(s)" if failures else "\nTous les tests passent")
@@ -141,7 +141,7 @@ def main():
 
 
 def make_fake_ffmpeg(root, name, body):
-    """Un faux ffmpeg dans son dossier : les tests n'ouvrent jamais la vraie webcam."""
+    """A fake ffmpeg in its own directory: the tests never open the real webcam."""
     directory = os.path.join(root, name)
     os.mkdir(directory)
     path = os.path.join(directory, "ffmpeg")
@@ -158,7 +158,7 @@ def run_photo_tests(env, root):
     env = dict(env, XDG_STATE_HOME=state, PATH=f"{working}:{env['PATH']}")
     journal = os.path.join(state, "vkeep", "attempts.log")
 
-    # Deux échecs rapprochés : deux lignes au journal, mais une seule photo
+    # Two failures in quick succession: two log lines, but only one photo
     s = Session(dict(env, VKEEP_TEST_CAMERA="/dev/videoTEST"))
     s.read(0.3)
     s.send("faux\r")
@@ -186,7 +186,7 @@ def run_photo_tests(env, root):
     mode = os.stat(os.path.dirname(journal)).st_mode & 0o777
     check("dossier accessible au seul propriétaire", mode == 0o700, oct(mode))
 
-    # Sans -a : le journal, mais pas de caméra
+    # Without -a: the log, but no camera
     os.remove(calls)
     s = Session(env)
     s.read(0.3)
@@ -199,7 +199,7 @@ def run_photo_tests(env, root):
     check("sans -a, le journal le dit", "no-photo:not-requested" in open(journal).read().splitlines()[-1])
     s.stop()
 
-    # ffmpeg absent : le verrou fonctionne et le dit
+    # ffmpeg missing: the lock works and says so
     empty = os.path.join(root, "no-ffmpeg")
     os.mkdir(empty)
     s = Session(dict(env, PATH=empty, VKEEP_TEST_CAMERA="/dev/videoTEST"))
@@ -214,7 +214,7 @@ def run_photo_tests(env, root):
           open(journal).read()[-200:])
     s.stop()
 
-    # Détection automatique : la vraie webcam si la machine en a une, jamais ouverte par le faux ffmpeg
+    # Auto-detection: the real webcam if the machine has one, never opened by the fake ffmpeg
     s = Session(dict(env, VKEEP_TEST_CAMERA="auto"))
     s.read(0.3)
     s.send("faux\r")
@@ -226,7 +226,7 @@ def run_photo_tests(env, root):
     check("détection : photo, ou absence de caméra expliquée", last.endswith(".jpg") or "no-photo:no-camera" in last, last)
     s.stop()
 
-    # ffmpeg qui échoue : pas de photo annoncée à tort
+    # ffmpeg failing: no photo wrongly announced
     failing = make_fake_ffmpeg(root, "ffmpeg-fail", 'echo "caméra occupée" >&2\nexit 1')
     s = Session(dict(env, PATH=f"{failing}:{env['PATH']}", VKEEP_TEST_CAMERA="/dev/videoTEST"))
     s.read(0.3)
@@ -240,7 +240,7 @@ def run_photo_tests(env, root):
     errors = os.path.join(os.path.dirname(journal), "ffmpeg-errors.log")
     check("garde les erreurs de ffmpeg", os.path.exists(errors) and "caméra occupée" in open(errors).read())
 
-    # ffmpeg bloqué : il ne doit pas retenir le déverrouillage indéfiniment
+    # ffmpeg stuck: it must not hold up unlocking indefinitely
     stuck = make_fake_ffmpeg(root, "ffmpeg-stuck", "trap '' TERM\nsleep 60")
     s = Session(dict(env, PATH=f"{stuck}:{env['PATH']}", VKEEP_TEST_CAMERA="/dev/videoTEST"))
     s.read(0.3)
@@ -258,7 +258,7 @@ WEBHOOK = "https://discord.com/api/webhooks/123/jeton-secret"
 
 
 def make_fake_curl(root, calls):
-    """Un faux curl : garde ce qu'il reçoit sur son entrée, sans jamais toucher au réseau."""
+    """A fake curl: keeps what it receives on stdin, without ever touching the network."""
     os.mkdir(calls)
     directory = os.path.join(root, "curl-bin")
     os.mkdir(directory)
@@ -282,7 +282,7 @@ def write_config(root, name, text, mode=0o600):
 
 
 def sent_messages(calls, timeout=2.0):
-    """Les envois reçus par le faux curl : (arguments, contenu JSON, photo jointe ou None)."""
+    """The sends received by the fake curl: (arguments, JSON content, attached photo or None)."""
     import json
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -306,7 +306,7 @@ def sent_messages(calls, timeout=2.0):
                 url = value
         embed = payload["embeds"][0] if payload and payload.get("embeds") else {}
         fields = {f["name"]: f["value"] for f in embed.get("fields", [])}
-        # Tout le texte visible, pour chercher dedans d'un coup.
+        # All the visible text, to search it in one go.
         text = "\n".join([payload["content"] if payload else "", embed.get("title", ""), embed.get("description", "")]
                          + [f"{k}: {v}" for k, v in fields.items()])
         messages.append({"args": args, "content": text, "embed": embed, "fields": fields, "photo": photo, "url": url})
@@ -314,14 +314,14 @@ def sent_messages(calls, timeout=2.0):
 
 
 def child_states(parent):
-    """L'état (R, S, Z...) de chaque processus fils."""
+    """The state (R, S, Z...) of each child process."""
     states = []
     for pid in filter(str.isdigit, os.listdir("/proc")):
         try:
             with open(f"/proc/{pid}/stat") as f:
                 state, ppid = f.read().rpartition(")")[2].split()[:2]
         except OSError:
-            continue  # terminé entre-temps
+            continue  # exited in the meantime
         if int(ppid) == parent:
             states.append(state)
     return states
@@ -340,7 +340,7 @@ def run_notify_tests(env, root):
     config_home = write_config(root, "config-ok", f"# alertes\ndiscord_webhook = {WEBHOOK}\n")
     env = dict(env, PATH=f"{curl_dir}:{camera}:{env['PATH']}", XDG_STATE_HOME=state, XDG_CONFIG_HOME=config_home)
 
-    # Sans fichier de configuration : aucune alerte
+    # No configuration file: no alerts
     s = Session(dict(env, XDG_CONFIG_HOME=os.path.join(root, "absent")))
     s.read(0.3)
     s.send("faux\r")
@@ -349,11 +349,11 @@ def run_notify_tests(env, root):
     s.stop()
     check("sans configuration : aucune alerte", sent_messages(calls, 0.5) == [])
 
-    # Verrouillage, tentative avec photo, déverrouillage
+    # Lock, attempt with photo, unlock
     s = Session(dict(env, VKEEP_TEST_CAMERA="/dev/videoTEST"))
     s.read(0.3)
     s.send("faux\r")
-    s.read(1.0)  # le temps de la photo
+    s.read(1.0)  # time for the photo to be taken
     s.send(PASSWORD + "\r")
     code = s.wait(6.0)
     check("alertes : se déverrouille", code == 0, f"code={code}")
@@ -381,7 +381,7 @@ def run_notify_tests(env, root):
     check("le mot de passe ne part jamais", not any(PASSWORD in m["content"] or "faux" in m["content"] for m in messages))
     clear(calls)
 
-    # Caméra en panne : l'alerte part quand même, sans photo
+    # Broken camera: the alert is still sent, without a photo
     failing = os.path.join(root, "ffmpeg-fail")
     s = Session(dict(env, PATH=f"{curl_dir}:{failing}:{env['PATH']}", VKEEP_TEST_CAMERA="/dev/videoTEST"))
     s.read(0.3)
@@ -395,7 +395,7 @@ def run_notify_tests(env, root):
           and attempt[0]["fields"].get("Photo") == "impossible" and "image" not in attempt[0]["embed"], str(attempt))
     clear(calls)
 
-    # Pas de caméra du tout, et alerte immédiate sans attendre de photo
+    # No camera at all: immediate alert, without waiting for a photo
     s = Session(dict(env, VKEEP_TEST_CAMERA="auto", PATH=f"{curl_dir}:{os.environ['PATH']}"))
     s.read(0.3)
     s.send("faux\r")
@@ -406,10 +406,10 @@ def run_notify_tests(env, root):
     check("détection : une alerte par tentative", len(attempt) == 1, str(attempt))
     clear(calls)
 
-    # Envoi terminé pendant le verrou, sans photo en cours ; puis terminal fermé : on le sait aussi
+    # Send finished during the lock, with no photo in progress; then terminal closed: also reported
     s = Session(env)
     sent = sent_messages(calls)
-    s.read(1.5)  # l'écran se réveille chaque seconde
+    s.read(1.5)  # the screen wakes up every second
     children = child_states(s.pid)
     check("un envoi terminé ne reste pas en zombie", len(sent) == 1 and s.alive() and children == [], str(children))
     s.stop()
@@ -417,7 +417,7 @@ def run_notify_tests(env, root):
     check("alerte si le verrou s'arrête sans mot de passe", any("terminal a été fermé" in c for c in contents), str(contents))
     clear(calls)
 
-    # curl qui échoue : le verrou continue et l'erreur est gardée
+    # curl failing: the lock carries on and the error is kept
     s = Session(dict(env, FAKE_CURL_EXIT="22"))
     s.read(0.3)
     s.send("faux\r")
@@ -431,7 +431,7 @@ def run_notify_tests(env, root):
     check("envoi en échec : erreur gardée", "erreur simulée" in log and "code 22" in log, log)
     clear(calls)
 
-    # curl absent : le verrou fonctionne et le note
+    # curl missing: the lock works and logs it
     fresh = os.path.join(root, "notify-state-fresh")
     s = Session(dict(env, PATH=camera, XDG_STATE_HOME=fresh))
     s.read(0.3)
@@ -443,7 +443,7 @@ def run_notify_tests(env, root):
     mode = os.stat(fresh_errors).st_mode & 0o777
     check("journal d'erreurs lisible par le seul propriétaire", mode == 0o600, oct(mode))
 
-    # Configuration douteuse : avertie avant de verrouiller
+    # Questionable configuration: warned about before locking
     bad = write_config(root, "config-bad", "discord_webhook = http://exemple.org/hook\ncouleur = rouge\nn'importe quoi\n", 0o644)
     s = Session(dict(env, XDG_CONFIG_HOME=bad))
     s.read(0.3)
@@ -487,7 +487,7 @@ def run_notify_tests(env, root):
 def run_tests(env, root):
     run_photo_tests(env, root)
     run_notify_tests(env, root)
-    # Écran et mauvais mot de passe
+    # Screen and wrong password
     s = Session(env)
     screen = s.read(0.5).decode(errors="replace")
     check("affiche l'écran de verrouillage", "Cette console est verrouillée" in screen, screen)
@@ -504,12 +504,12 @@ def run_tests(env, root):
     check("compte les échecs", "2 échecs" in screen, screen)
     check("n'affiche jamais la saisie", b"mauvais" not in s.output and b"encore" not in s.output)
 
-    # Saisie vide
+    # Empty input
     before = s.alive()
     screen = s.send("\r\r\r")
     check("une saisie vide ne compte pas", before and s.alive() and "3 échecs" not in screen)
 
-    # Signaux et raccourcis clavier
+    # Signals and keyboard shortcuts
     s.send("\x03\x1a\x1c\x04")
     check("Ctrl-C, Ctrl-Z, Ctrl-\\ et Ctrl-D ne déverrouillent pas", s.alive())
     s.send("\x15")
@@ -520,15 +520,15 @@ def run_tests(env, root):
     pid, status = os.waitpid(s.pid, os.WNOHANG | os.WUNTRACED)
     check("le processus n'est pas suspendu", pid == 0, str(status))
 
-    # Édition : le bon mot de passe doit être reconstitué malgré les touches parasites
-    s.send("\x15zzz\x7f\x7f\x7f")          # effacement
+    # Editing: the correct password must be reconstructed despite stray keys
+    s.send("\x15zzz\x7f\x7f\x7f")          # erasing
     s.send("poubelle\x15")                  # Ctrl-U
-    s.send("xé\x7f\x7f")                    # effacement d'un caractère UTF-8 entier
+    s.send("xé\x7f\x7f")                    # erasing a whole UTF-8 character
     s.send("poubelle")
-    s.send(b"\x1b")                         # Échap seul : efface
-    s.send(b"\x1b[A\x1b[3~\x1bOP\x1b[[A")   # flèche, Suppr, F1 xterm et F1 console
+    s.send(b"\x1b")                         # Escape alone: clears
+    s.send(b"\x1b[A\x1b[3~\x1bOP\x1b[[A")   # arrow, Delete, xterm F1 and console F1
     s.send(PASSWORD[:3])
-    s.send(b"\x1bx")                        # Alt+x est ignoré
+    s.send(b"\x1bx")                        # Alt+x is ignored
     s.send(PASSWORD[3:] + "\r")
     code = s.wait()
     check("déverrouille avec le bon mot de passe", code == 0, f"code={code}")
@@ -536,7 +536,7 @@ def run_tests(env, root):
           b"\x1b[?25h\x1b[?1049l" in s.output)
     s.stop()
 
-    # Le terminal retrouve sa configuration
+    # The terminal gets its configuration back
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
     pid = os.fork()
@@ -557,7 +557,7 @@ def run_tests(env, root):
     os.close(slave)
     os.close(master)
 
-    # Fermeture du terminal : pas de processus qui tourne à vide
+    # Terminal closed: no process left spinning
     s = Session(env)
     s.read(0.3)
     os.close(s.master)
@@ -573,13 +573,13 @@ def run_tests(env, root):
         os.kill(s.pid, signal.SIGKILL)
         os.waitpid(s.pid, 0)
 
-    # L'écran complet doit tenir dans un terminal classique
+    # The full screen must fit in a standard terminal
     s = Session(env, rows=24, cols=80)
     screen = s.read(0.4).decode(errors="replace")
     check("écran complet sur 80x24", "── & ──" in screen and "╭" in screen and "valider" in screen, screen[:200])
     s.stop()
 
-    # Redimensionnement et petits terminaux
+    # Resizing and small terminals
     s = Session(env, rows=10, cols=30)
     screen = s.read(0.4).decode(errors="replace")
     check("mode compact sur un petit terminal", "╭" not in screen and "verrouill" in screen, screen)
@@ -594,7 +594,7 @@ def run_tests(env, root):
     check("reste utilisable sur un minuscule terminal", code == 0, f"code={code}")
     s.stop()
 
-    # Pendant une vérification lente : l'indicateur tourne et le verrou tient
+    # During a slow verification: the spinner turns and the lock holds
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "slow")))
     s.read(0.3)
     s.output = b""
@@ -602,7 +602,7 @@ def run_tests(env, root):
     screen = s.read(0.7).decode(errors="replace")
     frames = {c for c in "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" if c in screen}
     check("l'indicateur d'attente s'anime", len(frames) >= 3 and "Vérification" in screen, screen[:300])
-    # Un seul repaint complet reste normal : l'écran entier est redessiné quand la minute change.
+    # A single full repaint is still normal: the whole screen is redrawn when the minute changes.
     check("seule la ligne de l'indicateur est redessinée", screen.count("\x1b[2J") <= 1, str(screen.count("\x1b[2J")))
     os.kill(s.pid, signal.SIGINT)
     screen = s.read(0.8).decode(errors="replace")
@@ -612,7 +612,7 @@ def run_tests(env, root):
     check("le bon mot de passe passe après l'indicateur", code == 0 and "Déverrouillé".encode() in s.output, f"code={code}")
     s.stop()
 
-    # Messages du module et saisie visible (un code à usage unique, par exemple)
+    # Module messages and visible input (a one-time code, for example)
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "prompts")))
     screen = s.read(0.5).decode(errors="replace")
     check("affiche les messages du module PAM", "Alerte du module" in screen and "Information du module" in screen, screen[-300:])
@@ -626,7 +626,7 @@ def run_tests(env, root):
     check("accepte le bon code", code == 0, f"code={code}")
     s.stop()
 
-    # Une pile PAM en panne ne doit jamais déverrouiller
+    # A broken PAM stack must never unlock
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "broken")))
     s.read(0.3)
     screen = s.send("nimportequoi\r") + s.read(0.5).decode(errors="replace")
@@ -634,14 +634,14 @@ def run_tests(env, root):
     check("affiche l'erreur PAM", "incorrect" not in screen and "chec" not in screen and "error" in screen.lower(), screen)
     s.stop()
 
-    # PAM qui refuse sans rien demander : pas de boucle à pleine vitesse
+    # PAM denying without prompting: no full-speed loop
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "silent")))
     s.read(3.0)
     check("reste verrouillé si PAM refuse tout", s.alive())
     check("ne boucle pas à vide", b"3 \xc3\xa9checs" not in s.output and b"incorrect" in s.output, repr(s.output[-200:]))
     s.stop()
 
-    # Refus avant de verrouiller
+    # Refusals before locking
     s = Session(env, args=("-a",))
     code = s.wait()
     check("-a refuse un terminal qui n'est pas une console", code == 1 and b"console virtuelle" in s.output

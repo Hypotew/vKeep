@@ -11,12 +11,12 @@
 
 enum class Attempt { WrongPassword, ConsoleSwitch };
 
-// Dossier des photos et des journaux : $XDG_STATE_HOME/vkeep, ou ~/.local/state/vkeep.
+// Directory for photos and logs: $XDG_STATE_HOME/vkeep, or ~/.local/state/vkeep.
 std::string state_directory(const std::string& home);
 
-// Garde la trace des tentatives et, si les photos sont demandées, en prend une de chacune.
-// Chaque tentative part aussi en alerte, avec sa photo une fois prise.
-// Rien ici ne doit pouvoir gêner le verrou : toute erreur laisse simplement moins de traces.
+// Keeps track of attempts and, if photos are requested, takes one of each.
+// Each attempt is also sent as an alert, with its photo once taken.
+// Nothing here may get in the way of the lock: any error simply leaves fewer traces.
 class AttemptLog {
 public:
     AttemptLog(const std::string& home, bool photos_wanted, std::string camera, Notifier& notifier);
@@ -25,9 +25,9 @@ public:
     AttemptLog& operator=(const AttemptLog&) = delete;
 
     void record(Attempt attempt);
-    void poll(); // ramasse la capture terminée, tue celle qui reste bloquée
-    void finish(); // laisse à la capture en cours un court délai pour finir
-    std::string summary() const; // texte à afficher après le déverrouillage
+    void poll(); // reaps a finished capture, kills one that is stuck
+    void finish(); // gives a running capture a short time to complete
+    std::string summary() const; // text to display after unlocking
     std::size_t count() const { return entries_.size(); }
 
 private:
@@ -41,13 +41,13 @@ private:
 
     std::string start_photo(const std::string& stamp, std::string& problem);
     void stop_capture();
-    void capture_done(bool succeeded); // envoie l'alerte qui attendait la photo
+    void capture_done(bool succeeded); // sends the alert that was waiting for the photo
 
     std::string directory_;
     bool photos_wanted_;
-    std::string camera_; // vide si aucune caméra n'a été trouvée
+    std::string camera_; // empty if no camera was found
     Notifier& notifier_;
-    std::optional<Alert> pending_alert_; // alerte de la capture en cours
+    std::optional<Alert> pending_alert_; // alert for the capture in progress
     std::vector<Entry> entries_;
     pid_t capture_ = -1;
     Clock::time_point capture_started_{};

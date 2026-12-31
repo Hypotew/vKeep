@@ -10,8 +10,8 @@ constexpr const char* RESET = "\033[0m";
 constexpr const char* BOLD = "\033[1m";
 
 constexpr int BLOCK_WIDTH = 60;
-constexpr int BOX_WIDTH = BLOCK_WIDTH - 4; // entre les deux bords
-constexpr int GRADIENT_STEPS = 6; // couleurs 1 à 6 de la palette de console
+constexpr int BOX_WIDTH = BLOCK_WIDTH - 4; // between the two borders
+constexpr int GRADIENT_STEPS = 6; // colors 1 to 6 of the console palette
 
 constexpr std::array<const char*, 6> LOGO{
     "██╗   ██╗██╗  ██╗███████╗███████╗██████╗ ",
@@ -22,9 +22,9 @@ constexpr std::array<const char*, 6> LOGO{
     "  ╚═══╝  ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝     ",
 };
 constexpr int LOGO_WIDTH = 41;
-constexpr int CLOCK_FIRST_Y = 7; // le dégradé continue sous le logo et la barre
+constexpr int CLOCK_FIRST_Y = 7; // the gradient continues below the logo and the bar
 
-// Même police que le logo. Toutes les lignes d'un chiffre ont la même largeur.
+// Same font as the logo. All rows of a digit have the same width.
 constexpr std::array<std::array<const char*, 6>, 10> DIGITS{{
     {" ██████╗ ", "██╔═████╗", "██║██╔██║", "████╔╝██║", "╚██████╔╝", " ╚═════╝ "},
     {" ██╗", "███║", "╚██║", " ██║", " ██║", " ╚═╝"},
@@ -52,7 +52,7 @@ struct Rgb {
     int r, g, b;
 };
 
-// Dégradé du logo (t de 0 à 100) : bleu → violet → corail.
+// Logo gradient (t from 0 to 100): blue → violet → coral.
 Rgb gradient(int t) {
     t = std::clamp(t, 0, 100);
     if (t < 50)
@@ -61,7 +61,7 @@ Rgb gradient(int t) {
     return {138 + (229 - 138) * u / 50, 99 + (83 - 99) * u / 50, 230 + (75 - 230) * u / 50};
 }
 
-// Couleurs nommées : code 256 couleurs dans un terminal, case de la palette sur console.
+// Named colors: 256-color code in a terminal, palette slot on the console.
 struct Named {
     int code_256;
     int console_slot;
@@ -94,7 +94,7 @@ bool is_continuation(char byte) {
     return (static_cast<unsigned char>(byte) & 0xC0) == 0x80;
 }
 
-// Largeur affichée : ignore les séquences de couleur et compte les caractères UTF-8.
+// Displayed width: skips color sequences and counts UTF-8 characters.
 int display_width(const std::string& text) {
     int width = 0;
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -109,7 +109,7 @@ int display_width(const std::string& text) {
     return width;
 }
 
-// Tronque un texte sans couleur, en retirant les contrôles venus de l'extérieur.
+// Truncates uncolored text, stripping control characters from external input.
 std::string fit(const std::string& text, int max_width) {
     std::string out;
     int width = 0;
@@ -141,7 +141,7 @@ std::string center(const std::string& text, int width) {
     return spaces((width - display_width(text)) / 2) + text;
 }
 
-// Dégradé en diagonale, par blocs de 3 caractères, comme le logo de scripts/install.sh.
+// Diagonal gradient, in blocks of 3 characters, like the logo in scripts/install.sh.
 std::string logo_row(const ScreenState& state, const std::string& row, int y) {
     std::string out;
     int x = 0;
@@ -151,7 +151,7 @@ std::string logo_row(const ScreenState& state, const std::string& row, int y) {
             ++next;
         if (x % 3 == 0)
             out += gradient_code(state, x * 100 / LOGO_WIDTH + y * 4);
-        // Sur console, les traits doubles de l'ombre font brouillon : seuls les blocs restent.
+        // On the console, the shadow's double lines look messy: only the blocks are kept.
         if (state.console && row.compare(i, next - i, "█") != 0)
             out += ' ';
         else
@@ -162,7 +162,7 @@ std::string logo_row(const ScreenState& state, const std::string& row, int y) {
     return out + RESET;
 }
 
-// Les lignes de l'heure, centrées sous le logo pour que le dégradé reste continu.
+// The clock rows, centered below the logo so that the gradient stays continuous.
 std::vector<std::string> big_clock_rows(const std::tm& now) {
     const std::array<int, 4> digits{now.tm_hour / 10, now.tm_hour % 10, now.tm_min / 10, now.tm_min % 10};
     std::vector<std::string> rows;
@@ -203,7 +203,7 @@ std::string title_text(const ScreenState& state) {
 
 std::string field_line(const ScreenState& state, int width) {
     const std::string marker = state.console ? ">" : "›";
-    const int room = width - 3; // marqueur, espace, curseur
+    const int room = width - 3; // marker, space, cursor
     std::string content;
     if (state.echo) {
         std::string visible = state.echoed;
@@ -254,13 +254,13 @@ std::vector<std::string> full_layout(const ScreenState& state, const std::tm& no
         return "  " + side + " " + text + spaces(BOX_WIDTH - 1 - display_width(text)) + side;
     };
 
-    // Sur console, la dernière ligne du logo et de l'heure ne contient que de l'ombre : elle est vide.
+    // On the console, the last row of the logo and clock is only shadow, so it is empty.
     const std::size_t art_rows = state.console ? LOGO.size() - 1 : LOGO.size();
 
     std::vector<std::string> lines;
     for (std::size_t y = 0; y < art_rows; ++y)
         lines.push_back(center(logo_row(state, LOGO[y], static_cast<int>(y)), BLOCK_WIDTH));
-    // Pas de gras sur console : il changerait la case de palette, donc la couleur.
+    // No bold on the console: it would change the palette slot, and therefore the color.
     lines.push_back(center((state.console ? "" : BOLD) + gradient_code(state, 50) + "── & ──" + RESET, BLOCK_WIDTH));
     const std::vector<std::string> clock_rows = big_clock_rows(now);
     for (std::size_t y = 0; y < art_rows; ++y)
@@ -294,7 +294,7 @@ std::vector<std::string> compact_layout(const ScreenState& state, TtySize size, 
         lines.push_back(field_line(state, std::min(width, BOX_WIDTH)));
     lines.push_back(status_line(state, width));
 
-    // Sur un très petit terminal, le champ de saisie passe avant le reste.
+    // On a very small terminal, the input field takes priority over the rest.
     while (static_cast<int>(lines.size()) > size.rows && lines.size() > 1)
         lines.erase(lines.begin());
     return lines;

@@ -15,12 +15,12 @@ Tty::Tty() {
         throw std::runtime_error("l'entrée standard n'est pas un terminal");
     path_ = name;
 
-    // /dev/tty plutôt que son chemin réel : après un su, ce dernier appartient à quelqu'un d'autre.
+    // /dev/tty rather than its real path: after su, the latter belongs to someone else.
     fd_ = open("/dev/tty", O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (fd_ < 0)
         throw std::runtime_error("aucun terminal de contrôle");
 
-    // En arrière-plan, le shell garderait la main : le verrou ne servirait à rien.
+    // In the background, the shell would keep control and the lock would be useless.
     if (tcgetpgrp(fd_) != getpgrp()) {
         close(fd_);
         throw std::runtime_error("le programme doit tourner au premier plan de son terminal");

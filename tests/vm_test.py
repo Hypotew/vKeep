@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Teste le verrou sur de vraies consoles virtuelles, dans une VM QEMU jetable.
+"""Tests the lock on real virtual consoles, in a throwaway QEMU VM.
 
-La VM démarre le noyau de l'hôte avec un initramfs minimal, le vrai pam_unix et un compte
-de test. Les touches passent par le clavier émulé : rien ne touche aux consoles de l'hôte.
+The VM boots the host's kernel with a minimal initramfs, the real pam_unix and a test
+account. Keys go through the emulated keyboard: nothing touches the host's consoles.
 """
 import os
 import re
@@ -87,7 +87,7 @@ def build_initramfs(root):
     archive.symlink("usr/sbin", "bin")
     archive.symlink("usr/lib64", "lib")
     archive.file("init", open(init, "rb").read())
-    # Faux ffmpeg : le test porte sur le déclenchement, et la VM n'a pas de caméra.
+    # Fake ffmpeg: the test covers triggering, and the VM has no camera.
     fake = os.path.join(root, "ffmpeg")
     subprocess.run(["gcc", "-static", "-O1", "-x", "c", "-o", fake, "-"], check=True, text=True,
                    input='#include <stdio.h>\nint main(int c, char** v) { FILE* f = fopen(v[c - 1], "w"); '
@@ -112,7 +112,7 @@ def build_initramfs(root):
 
 class Vm:
     def __init__(self, root, initramfs, args):
-        os.chdir(root)  # un chemin de socket Unix est limité à 108 caractères
+        os.chdir(root)  # a Unix socket path is limited to 108 characters
         self.monitor_path = "mon.sock"
         self.log = ""
         kvm = ["-enable-kvm"] if os.access("/dev/kvm", os.W_OK) else []
