@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Affichage des scripts d'installation et de désinstallation : logo, étapes, indicateur
-# d'attente, récapitulatif. Hors terminal (CI, redirection, NO_COLOR) : texte simple.
+# Display for the install and uninstall scripts: logo, steps, spinner,
+# summary. Outside a terminal (CI, redirection, NO_COLOR): plain text.
 
 UI_FANCY=0
 if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]] && [[ $(locale charmap 2>/dev/null) == UTF-8 ]]; then
@@ -26,7 +26,7 @@ mkdir -p "$(dirname "$UI_LOG")"
 
 ui_cols() { local c; c=$(tput cols 2>/dev/null) || c=80; echo "${c:-80}"; }
 
-# Couleur d'un point du dégradé (0 → 100) : bleu → violet → corail, comme l'écran de verrouillage.
+# Color of a point on the gradient (0 → 100): blue → violet → coral, like the lock screen.
 _ui_grad() {
     local t=$1 r g b u
     if ((t < 50)); then
@@ -51,7 +51,7 @@ _UI_LOGO=(
 "  ╚═══╝  ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝     "
 )
 
-# ui_banner "Installation" : logo en dégradé, ou titre simple si le terminal est étroit.
+# ui_banner "Title": gradient logo, or a plain title if the terminal is narrow.
 ui_banner() {
     local subtitle=$1 width=41 pad=2 y x t line out
     if ((!UI_FANCY)); then
@@ -97,12 +97,12 @@ ui_ok()   { printf '  %s✔%s %s\n' "$GREEN" "$R" "$*"; }
 ui_info() { printf '  %s›%s %s\n' "$BLUE" "$R" "$*"; }
 ui_note() { printf '    %s%s%s\n' "$GREY" "$*" "$R"; }
 ui_err()  { printf '  %s✘ %s%s\n' "$RED" "$*" "$R" >&2; }
-# Avertissement : affiché tout de suite et repris dans le récapitulatif.
+# Warning: shown immediately and repeated in the summary.
 ui_warn() {
     printf '  %s!%s %s\n' "$YELLOW" "$R" "$*" >&2
     UI_WARNINGS+=("$*")
 }
-# Remplissage à la main : printf compte les octets, et « è » en fait deux.
+# Manual padding: printf counts bytes, and "è" takes two.
 ui_kv() { printf '  %s%s%*s%s %s\n' "$GREY" "$1" $((14 - ${#1})) '' "$R" "$2"; }
 
 _ui_job=""
@@ -114,7 +114,7 @@ _ui_cleanup() {
 trap _ui_cleanup EXIT
 trap 'printf "\n"; ui_err "Interrompu."; exit 130' INT
 
-# ui_run "Libellé" commande args… : la sortie va au journal, sa fin s'affiche en cas d'échec.
+# ui_run "Label" command args…: output goes to the log, its tail is shown on failure.
 ui_run() {
     local label=$1; shift
     printf '\n$ %s\n' "$*" >>"$UI_LOG"
@@ -149,14 +149,14 @@ ui_run() {
     return $rc
 }
 
-# ui_sudo "raison" : demande le mot de passe une seule fois, avant les commandes silencieuses.
+# ui_sudo "reason": asks for the password only once, before the silent commands.
 ui_sudo() {
     sudo -n true 2>/dev/null && return 0
     ui_info "$1"
     sudo -v -p "  ${YELLOW}?${R} Mot de passe administrateur : "
 }
 
-# ui_confirm "Question" : oui avec UI_YES=1, sinon demande (non par défaut).
+# ui_confirm "Question": yes with UI_YES=1, otherwise asks (default is no).
 ui_confirm() {
     ((${UI_YES:-0})) && return 0
     local answer
@@ -164,7 +164,7 @@ ui_confirm() {
     [[ $answer =~ ^[oOyY] ]]
 }
 
-# ui_box "Titre" ligne… : encadré final.
+# ui_box "Title" line…: final box.
 ui_box() {
     local title=$1 w=62 l plain; shift
     (($(ui_cols) - 4 < w)) && w=$(($(ui_cols) - 4))

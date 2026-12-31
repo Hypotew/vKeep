@@ -24,11 +24,11 @@ extern char** environ;
 namespace {
 
 constexpr auto PHOTO_INTERVAL = std::chrono::seconds(5);
-constexpr auto SWITCH_DEBOUNCE = std::chrono::seconds(2); // Alt-Fn maintenu se répète
+constexpr auto SWITCH_DEBOUNCE = std::chrono::seconds(2); // a held Alt-Fn auto-repeats
 constexpr auto CAPTURE_TIMEOUT = std::chrono::seconds(10);
 constexpr auto FINISH_TIMEOUT = std::chrono::seconds(4);
 constexpr auto FINISH_POLL = std::chrono::milliseconds(50);
-constexpr int MAX_PHOTOS_PER_LOCK = 50; // borne l'espace disque si quelqu'un insiste
+constexpr int MAX_PHOTOS_PER_LOCK = 50; // caps disk usage if someone keeps trying
 constexpr std::size_t MAX_SUMMARY_LINES = 5;
 
 std::string format_now(const char* format) {
@@ -48,8 +48,8 @@ const char* attempt_label(Attempt attempt) {
     return attempt == Attempt::WrongPassword ? "mauvais mot de passe" : "changement de console";
 }
 
-// ffmpeg a son propre processus : le verrou n'attend jamais la caméra et ne dépend pas d'elle.
-// Renvoie 0, ou le code d'erreur si ffmpeg n'a pas pu être lancé.
+// ffmpeg runs in its own process: the lock never waits for the camera or depends on it.
+// Returns 0, or the error code if ffmpeg could not be started.
 int spawn_ffmpeg(const std::string& camera, const std::string& output, const std::string& errors, pid_t& pid) {
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
@@ -57,7 +57,7 @@ int spawn_ffmpeg(const std::string& camera, const std::string& output, const std
     posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
     posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, errors.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
 
-    // Les signaux ignorés par le verrou le seraient aussi par ffmpeg : on doit pouvoir l'arrêter.
+    // Signals ignored by the lock would be ignored by ffmpeg too, and we must be able to stop it.
     sigset_t defaults;
     sigemptyset(&defaults);
     for (const int signum : {SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU, SIGPIPE, SIGHUP})
@@ -67,7 +67,7 @@ int spawn_ffmpeg(const std::string& camera, const std::string& output, const std
     posix_spawnattr_setsigdefault(&attributes, &defaults);
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSID);
 
-    // -ss 1 : la webcam a besoin d'un instant pour régler son exposition.
+    // -ss 1: the webcam needs a moment to adjust its exposure.
     const char* const arguments[] = {"ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
                                      "-f", "v4l2", "-i", camera.c_str(), "-ss", "1",
                                      "-frames:v", "1", "-update", "1", "-y", output.c_str(), nullptr};
@@ -126,16 +126,16 @@ void AttemptLog::record(Attempt attempt) {
         alert.color = alert_color::CORAL;
         alert.fields = {{"Machine", notifier_.host()}, {"Tentative", "n° " + std::to_string(entries_.size())}};
         if (!photo.empty()) {
-            alert.photo = photo; // part avec la photo, une fois prise
+            alert.photo = photo; // sent along with the photo, once taken
             pending_alert_ = std::move(alert);
         } else {
-            // Trop tôt ou capture en cours : la photo précédente montre déjà la personne.
+            // Too soon or capture in progress: the previous photo already shows the person.
             if (photos_wanted_ && problem != "too-soon" && problem != "capture-running")
                 alert.fields.emplace_back("Photo", problem == "no-camera" ? "aucune caméra" : "impossible");
             notifier_.send(alert);
         }
     } catch (const std::exception&) {
-        // Une tentative non notée vaut mieux qu'un verrou qui s'arrête.
+        // A missed log entry is better than a lock that stops.
     }
 }
 
@@ -168,10 +168,10 @@ std::string AttemptLog::start_photo(const std::string& stamp, std::string& probl
 }
 
 void AttemptLog::poll() {
-    notifier_.poll(); // même sans capture : les envois finis ne doivent pas rester en zombies
+    notifier_.poll(); // even with no capture running: finished sends must not linger as zombies
     if (capture_ == -1)
         return;
-    // Jamais waitpid(-1) : PAM attend ses propres processus.
+    // Never waitpid(-1): PAM waits for its own processes.
     int status = 0;
     if (waitpid(capture_, &status, WNOHANG) == capture_) {
         capture_ = -1;

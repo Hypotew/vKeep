@@ -12,7 +12,7 @@ struct TtySize {
 
 enum class TtyRead { Data, Timeout, Interrupted, Hangup };
 
-// Le terminal de contrôle du processus, qui doit être au premier plan.
+// The process's controlling terminal, which must be in the foreground.
 class Tty {
 public:
     Tty();
@@ -23,7 +23,7 @@ public:
     void enter_raw_mode();
     void flush_input();
 
-    // Attend au plus timeout_ms. `count` n'est valable que si le résultat est Data.
+    // Waits at most timeout_ms. `count` is only valid if the result is Data.
     TtyRead read_input(char* buffer, std::size_t capacity, int timeout_ms, std::size_t& count);
     bool write_all(const std::string& data);
 

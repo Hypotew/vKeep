@@ -13,23 +13,23 @@ struct ScreenState {
     std::string user;
     std::string tty;
     bool all_consoles = false;
-    bool console = false;   // console Linux : 16 couleurs, police limitée
-    bool truecolor = false; // ignoré sur console
+    bool console = false;   // Linux console: 16 colors, limited font
+    bool truecolor = false; // ignored on the console
     std::tm locked_at{};
 
     std::string prompt;
     bool checking = false;
     unsigned spinner_frame = 0;
-    std::size_t hidden_cells = 0; // nombre de points affichés pour une saisie masquée
+    std::size_t hidden_cells = 0; // number of dots displayed for hidden input
     bool echo = false;
-    std::string echoed; // saisie visible, seulement si PAM demande de l'afficher
+    std::string echoed; // visible input, only if PAM asks for it to be echoed
 
     StatusKind status_kind = StatusKind::None;
     std::string status;
 };
 
-// Construit les lignes de l'écran, déjà positionnées, sans jamais recevoir le mot de passe.
+// Builds the screen rows, already positioned, without ever receiving the password.
 std::vector<std::string> render_rows(const ScreenState& state, TtySize size, const std::tm& now);
 
-// Séquence qui charge les couleurs du verrou dans la palette de la console Linux.
+// Sequence that loads the lock's colors into the Linux console palette.
 std::string console_palette();

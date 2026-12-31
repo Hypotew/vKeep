@@ -15,9 +15,9 @@
 namespace {
 
 constexpr std::string_view NODE_PREFIX = "video";
-constexpr const char* LOOPBACK_DRIVER = "v4l2 loopback"; // caméra virtuelle, sans image de la pièce
+constexpr const char* LOOPBACK_DRIVER = "v4l2 loopback"; // virtual camera, shows nothing of the room
 
-// Une webcam expose aussi des nœuds de métadonnées, qui ne donnent aucune image.
+// A webcam also exposes metadata nodes, which provide no image.
 bool is_real_camera(const std::string& path) {
     const int fd = open(path.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
@@ -47,7 +47,7 @@ std::string find_camera() {
             std::from_chars(digits, name.data() + name.size(), number).ec == std::errc{})
             numbers.push_back(number);
     }
-    std::sort(numbers.begin(), numbers.end()); // numérique : video2 passe avant video10
+    std::sort(numbers.begin(), numbers.end()); // numeric: video2 comes before video10
 
     for (const int number : numbers) {
         const std::string path = "/dev/video" + std::to_string(number);

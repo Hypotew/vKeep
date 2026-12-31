@@ -8,10 +8,10 @@ enum class AuthOutcome { Success, Denied, Failed };
 
 struct AuthResult {
     AuthOutcome outcome;
-    std::string detail; // explication si outcome vaut Failed
+    std::string detail; // explanation if outcome is Failed
 };
 
-// Sans service PAM, personne ne pourrait déverrouiller : à vérifier avant de verrouiller.
+// Without the PAM service, nobody could unlock: check this before locking.
 bool pam_service_available();
 
 AuthResult authenticate(const std::string& user, const std::string& tty, Frontend& frontend);

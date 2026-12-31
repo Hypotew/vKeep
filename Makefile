@@ -27,8 +27,8 @@ build/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-# Binaire de test uniquement : lit sa configuration PAM dans un dossier choisi
-# par l'environnement. Il ne doit jamais être installé.
+# Test-only binary: reads its PAM configuration from a directory chosen
+# through the environment. It must never be installed.
 build/vkeep_test: $(TEST_OBJS)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
@@ -36,7 +36,7 @@ build/testing/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -DVKEEP_TESTING -c -o $@ $<
 
-# Binaire de test instrumenté : -O0 pour des lignes fidèles, donc sans _FORTIFY_SOURCE.
+# Instrumented test binary: -O0 for accurate lines, hence no _FORTIFY_SOURCE.
 build/vkeep_coverage: $(COVERAGE_OBJS)
 	$(CXX) $(LDFLAGS) --coverage -o $@ $^ $(LDLIBS)
 
@@ -64,7 +64,7 @@ install: build/vkeep
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/vkeep $(DESTDIR)$(PAMDIR)/vkeep
 
-# Archive de release : le binaire et de quoi l'installer, avec les mêmes chemins que le dépôt.
+# Release archive: the binary and what is needed to install it, with the same paths as the repository.
 DIST_NAME = vkeep-$(VERSION)-linux-$(shell uname -m)
 dist: build/vkeep
 	rm -rf build/dist

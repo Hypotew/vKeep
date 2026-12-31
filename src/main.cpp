@@ -91,7 +91,7 @@ int test_notify() {
 int unlock_loop(Frontend& frontend, const std::string& user, const std::string& tty) {
     while (!frontend.hung_up()) {
         frontend.begin_attempt();
-        // Une erreur interne garde l'écran verrouillé : quitter rendrait la main au shell.
+        // An internal error keeps the screen locked: exiting would hand control back to the shell.
         try {
             const AuthResult result = authenticate(user, tty, frontend);
             if (frontend.hung_up())
@@ -105,12 +105,12 @@ int unlock_loop(Frontend& frontend, const std::string& user, const std::string& 
             else
                 frontend.report_error(result.detail);
             if (!frontend.prompted())
-                frontend.pause(RETRY_PAUSE_MS); // PAM refuse sans rien demander : pas de boucle folle
+                frontend.pause(RETRY_PAUSE_MS); // PAM denies without prompting: avoid a busy loop
         } catch (const std::exception&) {
             frontend.pause(RETRY_PAUSE_MS);
         }
     }
-    return 1; // le terminal a disparu, et la session avec lui
+    return 1; // the terminal is gone, and the session with it
 }
 
 int run(bool all_consoles, const std::string& chosen_camera) {
@@ -125,17 +125,17 @@ int run(bool all_consoles, const std::string& chosen_camera) {
     if (all_consoles && !tty.is_virtual_console())
         throw std::runtime_error(tty.path() + " n'est pas une console virtuelle : -a ne peut pas tout verrouiller");
 
-    prctl(PR_SET_DUMPABLE, 0); // ni core dump ni ptrace sur le mot de passe
+    prctl(PR_SET_DUMPABLE, 0); // no core dump or ptrace exposing the password
 
     std::optional<VtGuard> guard;
     if (all_consoles)
         guard.emplace(tty.fd());
 
-    // Avant de verrouiller : une caméra lente à répondre ne doit pas bloquer l'écran.
+    // Before locking: a camera that is slow to respond must not block the screen.
     bool photos_wanted = all_consoles;
     std::string camera = chosen_camera;
 #ifdef VKEEP_TESTING
-    // -a est refusé hors d'une vraie console : les tests en pseudo-terminal passent par ici.
+    // -a is refused outside a real console: pseudo-terminal tests go through here.
     if (const char* test_camera = std::getenv("VKEEP_TEST_CAMERA")) {
         photos_wanted = true;
         camera = std::string(test_camera) == "auto" ? "" : test_camera;
@@ -184,7 +184,7 @@ int run(bool all_consoles, const std::string& chosen_camera) {
 } // namespace
 
 int main(int argc, char** argv) {
-    // Dès le départ, avant le verrou : écrire à un curl déjà sorti doit donner une erreur, pas tuer vkeep.
+    // Set first, before locking: writing to a curl that has already exited must return an error, not kill vkeep.
     std::signal(SIGPIPE, SIG_IGN);
 
     static const option options[] = {

@@ -11,7 +11,7 @@
 
 namespace {
 
-// Installé par make install, depuis pam/vkeep.
+// Installed by make install, from pam/vkeep.
 constexpr const char* SERVICE_NAME = "vkeep";
 
 #ifdef VKEEP_TESTING
@@ -39,7 +39,7 @@ int converse(int count, const pam_message** messages, pam_response** out, void* 
         return PAM_BUF_ERR;
 
     auto* frontend = static_cast<Frontend*>(data);
-    try { // une exception ne doit pas traverser le code C de PAM
+    try { // an exception must not propagate through PAM's C code
         for (int i = 0; i < count; ++i) {
             const pam_message* message = messages[i];
             switch (message->msg_style) {
@@ -103,7 +103,7 @@ AuthResult authenticate(const std::string& user, const std::string& tty, Fronten
     AuthResult result{AuthOutcome::Failed, ""};
     switch (status) {
     case PAM_SUCCESS:
-        pam_setcred(handle, PAM_REFRESH_CRED); // sans droits root, l'échec est sans conséquence
+        pam_setcred(handle, PAM_REFRESH_CRED); // without root privileges, failure is harmless
         result.outcome = AuthOutcome::Success;
         break;
     case PAM_AUTH_ERR:

@@ -54,7 +54,7 @@ fi
 ui_banner "$( ((FROM_SOURCE)) && echo "Installation depuis les sources" || echo "Installation · $("$BINARY" --version 2>/dev/null || echo "version inconnue")")"
 ui_steps 4
 
-# --- 1. ta machine ------------------------------------------------------------------------
+# --- 1. your machine ----------------------------------------------------------------------
 ui_step "Ta machine"
 ui_kv "Système" "${PRETTY_NAME:-inconnu} · noyau $(uname -r)"
 ui_kv "Source" "$( ((FROM_SOURCE)) && echo "compilation locale" || echo "binaire de l'archive")"
@@ -68,7 +68,7 @@ else
     ui_kv "Webcam" "non (--no-camera)"
 fi
 
-# --- 2. paquets ---------------------------------------------------------------------------
+# --- 2. packages --------------------------------------------------------------------------
 ui_step "Paquets"
 MISSING=()
 needs_build_tools() { ((FROM_SOURCE)); }
@@ -108,7 +108,7 @@ else
     ui_sudo "Les paquets s'installent avec les droits administrateur." || exit 1
     ui_note "${PACKAGES[*]}"
     if ! ui_run "Installation des paquets" "${INSTALL[@]}"; then
-        # ffmpeg seul ne doit pas empêcher d'installer le verrou.
+        # ffmpeg alone must not prevent the lock from being installed.
         if [[ ${MISSING[*]} == ffmpeg ]]; then
             ui_warn "ffmpeg non installé : vkeep -a marchera sans photo."
         else
@@ -118,7 +118,7 @@ else
     fi
 fi
 
-# --- 3. compilation -----------------------------------------------------------------------
+# --- 3. build -----------------------------------------------------------------------------
 ui_step "Compilation"
 if ((FROM_SOURCE)); then
     ui_run "Compilation de vKeep" make -C "$HERE" -j"$(nproc)" all || {
@@ -140,7 +140,7 @@ ui_sudo "vKeep s'installe avec les droits administrateur." || exit 1
 ui_run "$PREFIX/bin/vkeep" sudo install -Dm755 "$BINARY" "$DESTDIR$PREFIX/bin/vkeep" || exit 1
 ui_run "/etc/pam.d/vkeep" sudo install -Dm644 "$HERE/pam/vkeep" "$DESTDIR/etc/pam.d/vkeep" || exit 1
 
-# Sans le module de mot de passe, personne ne pourrait déverrouiller : vkeep -a ne le voit qu'à l'usage.
+# Without the password module, nobody could unlock: vkeep -a only finds out when used.
 if ! compgen -G "/usr/lib*/security/pam_unix.so" >/dev/null \
         && ! compgen -G "/lib*/security/pam_unix.so" >/dev/null \
         && ! compgen -G "/usr/lib/*/security/pam_unix.so" >/dev/null \
@@ -150,7 +150,7 @@ fi
 command -v curl >/dev/null || ui_warn "curl absent : les alertes Discord ne pourront pas partir."
 [[ -z $DESTDIR ]] && ! command -v vkeep >/dev/null && ui_warn "$PREFIX/bin n'est pas dans ton PATH."
 
-# --- récapitulatif ------------------------------------------------------------------------
+# --- summary ------------------------------------------------------------------------------
 LINES_OUT=("${GREEN}✔${R} vKeep est installé." "" "vkeep      verrouille cette console" "vkeep -a   verrouille toutes les consoles et photographie" "           les tentatives" "" "Alertes Discord : voir le README, puis vkeep --test-notify" "" "Essaie d'abord vkeep dans un terminal : au pire, ferme-le.")
 for warning in "${UI_WARNINGS[@]+"${UI_WARNINGS[@]}"}"; do
     LINES_OUT+=("${YELLOW}!${R} $warning")

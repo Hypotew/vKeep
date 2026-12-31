@@ -2,11 +2,11 @@
 
 #include <linux/vt.h>
 
-// Vrai si quelqu'un a tenté de changer de console depuis le dernier appel.
+// True if someone has tried to switch consoles since the last call.
 bool consume_console_switch_attempt();
 
-// Interdit de quitter la console virtuelle tant que l'objet existe.
-// Le noyau repasse la console en mode automatique si le processus meurt.
+// Prevents leaving the virtual console for as long as the object exists.
+// The kernel returns the console to automatic mode if the process dies.
 class VtGuard {
 public:
     explicit VtGuard(int tty_fd);

@@ -55,7 +55,7 @@ Frontend::Frontend(Tty& tty, const std::string& user, bool all_consoles, Attempt
     set_handler(SIGHUP, on_hangup);
     set_handler(SIGWINCH, on_resize);
 
-    // Au mieux : éviter que le mot de passe parte dans le swap.
+    // Best effort: keep the password out of swap.
     mlock(secret_.data(), secret_.size());
 
     state_.user = user;
@@ -98,7 +98,7 @@ void Frontend::draw() {
     const TtySize size = tty_.size();
     std::vector<std::string> rows = render_rows(state_, size, now);
 
-    // Tout est repeint chaque minute : un message du système a pu salir l'écran.
+    // Everything is repainted each minute: a system message may have cluttered the screen.
     const bool repaint = redraw_requested != 0 || now.tm_min != last_minute_ ||
                          size.rows != last_size_.rows || size.cols != last_size_.cols ||
                          rows.size() != last_rows_.size();
@@ -131,7 +131,7 @@ void Frontend::start_spinner() {
         spinner_ = std::jthread([this](std::stop_token stop) {
             sigset_t all;
             sigfillset(&all);
-            pthread_sigmask(SIG_BLOCK, &all, nullptr); // les signaux restent au fil principal
+            pthread_sigmask(SIG_BLOCK, &all, nullptr); // signals are left to the main thread
             while (!stop.stop_requested()) {
                 std::this_thread::sleep_for(SPINNER_PERIOD);
                 ++state_.spinner_frame;
@@ -143,7 +143,7 @@ void Frontend::start_spinner() {
             }
         });
     } catch (const std::system_error&) {
-        // Sans fil disponible, l'indicateur reste simplement immobile.
+        // If no thread is available, the spinner simply stays still.
     }
 }
 
@@ -180,7 +180,7 @@ bool Frontend::feed(char byte) {
         else if (byte == 'O')
             parser_ = Parser::Ss3;
         else
-            parser_ = Parser::Normal; // Alt + touche
+            parser_ = Parser::Normal; // Alt + key
         return false;
     case Parser::Csi:
         if (byte == '[')
@@ -197,7 +197,7 @@ bool Frontend::feed(char byte) {
     }
 
     if (byte == '\r' || byte == '\n')
-        return secret_length_ > 0; // une saisie vide ne doit pas compter comme un échec
+        return secret_length_ > 0; // empty input must not count as a failure
     if (byte == '\033') {
         parser_ = Parser::Escape;
     } else if (byte == 0x7F || byte == '\b') {
@@ -218,7 +218,7 @@ bool Frontend::feed(char byte) {
 char* Frontend::ask(const char* prompt, bool echo) {
     stop_spinner();
     prompted_ = true;
-    tty_.flush_input(); // ce qui a été tapé pendant la vérification ne compte pas
+    tty_.flush_input(); // anything typed during verification is discarded
     state_.prompt = localized_prompt(prompt);
     state_.echo = echo;
     state_.checking = false;
@@ -263,7 +263,7 @@ char* Frontend::ask(const char* prompt, bool echo) {
             return answer;
         }
 
-        // Une touche Échap seule arrive sans suite dans le même bloc.
+        // A lone Escape key arrives with nothing after it in the same chunk.
         if (parser_ == Parser::Escape)
             clear_secret();
         sync_field();
@@ -272,7 +272,7 @@ char* Frontend::ask(const char* prompt, bool echo) {
 
 void Frontend::notice(const char* message, bool is_error) {
     stop_spinner();
-    state_.checking = false; // sinon « Vérification... » masquerait le message
+    state_.checking = false; // otherwise "Vérification..." would hide the message
     state_.status_kind = is_error ? StatusKind::Error : StatusKind::Info;
     state_.status = message != nullptr ? message : "";
     draw();
