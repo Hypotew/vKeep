@@ -17,9 +17,9 @@ jobs:
         compiler: [g++, clang++]
     steps:
       - uses: actions/checkout@v4
-      - name: Dépendances
+      - name: Dependencies
         run: sudo apt-get update -q && sudo apt-get install -y libpam0g-dev clang
-      - name: Compilation
+      - name: Build
         run: make -j"$(nproc)" CXX=${{ matrix.compiler }} all
       - name: Tests
         run: make CXX=${{ matrix.compiler }} test
@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Dépendances
+      - name: Dependencies
         run: sudo apt-get update -q && sudo apt-get install -y libpam0g-dev
       - uses: astral-sh/setup-uv@v5
-      - name: Couverture (80 % minimum)
+      - name: Coverage (80% minimum)
         run: make -j"$(nproc)" CXX=g++ coverage

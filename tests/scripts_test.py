@@ -16,7 +16,7 @@ failures = []
 
 
 def check(name, condition, detail=""):
-    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f" : {detail}" if detail and not condition else ""), flush=True)
+    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f": {detail}" if detail and not condition else ""), flush=True)
     if not condition:
         failures.append(name)
 
@@ -74,9 +74,9 @@ def main():
         source = os.path.join(tmp, "source")
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", "build", "__pycache__"))
         code, output = run(["make", "-C", source, "-j8", "VERSION=9.9.9", "dist"], env)
-        check("make dist construit l'archive", code == 0, output[-400:])
+        check("make dist builds the archive", code == 0, output[-400:])
         archive = os.path.join(source, "build/dist/vkeep-9.9.9-linux-" + os.uname().machine + ".tar.gz")
-        check("make dist donne une empreinte", os.path.exists(archive + ".sha256"))
+        check("make dist provides a checksum", os.path.exists(archive + ".sha256"))
 
         extract = os.path.join(tmp, "extract")
         with tarfile.open(archive) as tar:
@@ -84,24 +84,24 @@ def main():
         unpacked = os.path.join(extract, os.listdir(extract)[0])
         for needed in ("build/vkeep", "pam/vkeep", "scripts/install.sh", "scripts/uninstall.sh",
                        "scripts/lib/ui.sh", "scripts/lib/i18n.sh", "LICENSE", "README.md"):
-            check(f"l'archive contient {needed}", os.path.exists(os.path.join(unpacked, needed)))
-        check("l'archive ne contient pas les sources", not os.path.exists(os.path.join(unpacked, "src")))
+            check(f"the archive contains {needed}", os.path.exists(os.path.join(unpacked, needed)))
+        check("the archive does not contain the sources", not os.path.exists(os.path.join(unpacked, "src")))
 
         # Installing from the archive
         code, output = run([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
-        check("install.sh réussit depuis l'archive", code == 0, output[-500:])
-        check("install.sh annonce la version de l'archive", "vKeep 9.9.9" in output, output[:200])
-        check("n'a pas compilé depuis l'archive", "binary from the archive" in output, output[:300])
-        check("install.sh est en anglais hors d'un système français", not accented(output), output)
-        check("installe le binaire", os.path.exists(binary) and mode(binary) == 0o755)
-        check("le binaire n'a pas de setuid", os.path.exists(binary) and not mode(binary) & 0o6000)
-        check("installe le fichier PAM", os.path.exists(pam) and mode(pam) == 0o644)
-        check("le fichier PAM n'utilise pas system-auth", "system-auth" not in
+        check("install.sh succeeds from the archive", code == 0, output[-500:])
+        check("install.sh announces the archive version", "vKeep 9.9.9" in output, output[:200])
+        check("does not build from the archive", "binary from the archive" in output, output[:300])
+        check("install.sh is in English on a non-French system", not accented(output), output)
+        check("installs the binary", os.path.exists(binary) and mode(binary) == 0o755)
+        check("the binary is not setuid", os.path.exists(binary) and not mode(binary) & 0o6000)
+        check("installs the PAM file", os.path.exists(pam) and mode(pam) == 0o644)
+        check("the PAM file does not use system-auth", "system-auth" not in
               "".join(l for l in open(pam) if not l.startswith("#")))
         code, output = run([binary, "--version"], env)
-        check("le binaire installé donne sa version", code == 0 and "9.9.9" in output, output)
+        check("the installed binary prints its version", code == 0 and "9.9.9" in output, output)
         code, _ = run([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
-        check("install.sh peut être relancé", code == 0)
+        check("install.sh can be run again", code == 0)
 
         # Uninstalling: photos are kept, except with --purge
         os.makedirs(os.path.join(state, "vkeep"))
@@ -112,75 +112,75 @@ def main():
         open(config, "w").close()
         uninstall = os.path.join(unpacked, "scripts/uninstall.sh")
         code, output = run([uninstall], env)
-        check("uninstall.sh réussit", code == 0, output[-400:])
-        check("uninstall.sh est en anglais hors d'un système français", not accented(output), output)
-        check("retire le binaire et le fichier PAM", not os.path.exists(binary) and not os.path.exists(pam))
-        check("garde les photos par défaut", os.path.exists(photo))
-        check("garde la configuration des alertes par défaut", os.path.exists(config))
+        check("uninstall.sh succeeds", code == 0, output[-400:])
+        check("uninstall.sh is in English on a non-French system", not accented(output), output)
+        check("removes the binary and the PAM file", not os.path.exists(binary) and not os.path.exists(pam))
+        check("keeps photos by default", os.path.exists(photo))
+        check("keeps the alert configuration by default", os.path.exists(config))
         code, _ = run([uninstall], env)
-        check("uninstall.sh peut être relancé", code == 0)
+        check("uninstall.sh can be run again", code == 0)
         code, _ = run([uninstall, "--purge"], env, input_text="n\nn\n")
-        check("--purge respecte un refus", code == 0 and os.path.exists(photo) and os.path.exists(config))
+        check("--purge respects a refusal", code == 0 and os.path.exists(photo) and os.path.exists(config))
         code, _ = run([uninstall, "--purge"], env, input_text="y\nn\n")
-        check("--purge supprime après confirmation", code == 0 and not os.path.exists(photo) and os.path.exists(config))
+        check("--purge deletes after confirmation", code == 0 and not os.path.exists(photo) and os.path.exists(config))
         os.makedirs(os.path.join(state, "vkeep"))
         code, _ = run([uninstall, "--purge", "--yes"], env)
-        check("--purge --yes ne demande rien", code == 0 and not os.path.exists(os.path.join(state, "vkeep"))
+        check("--purge --yes asks nothing", code == 0 and not os.path.exists(os.path.join(state, "vkeep"))
               and not os.path.exists(os.path.dirname(config)))
 
         # From source
         code, output = run([os.path.join(source, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
-        check("install.sh réussit depuis les sources", code == 0 and os.path.exists(binary), output[-500:])
-        check("indique la compilation locale", "local build" in output, output[:300])
+        check("install.sh succeeds from source", code == 0 and os.path.exists(binary), output[-500:])
+        check("reports the local build", "local build" in output, output[:300])
         run([os.path.join(source, "scripts/uninstall.sh")], env)
 
         # Full display in a terminal, with the logo and summary
         code, output = run_in_terminal([os.path.join(unpacked, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
-        check("affichage complet dans un terminal", code == 0 and "██╗" in output and "[4/4]" in output
+        check("full display in a terminal", code == 0 and "██╗" in output and "[4/4]" in output
               and "╭" in output and "vKeep is installed" in output, output[-400:])
         code, output = run_in_terminal([uninstall], env)
-        check("désinstallation complète dans un terminal", code == 0 and "vKeep is uninstalled" in output, output[-300:])
+        check("full uninstallation in a terminal", code == 0 and "vKeep is uninstalled" in output, output[-300:])
 
         # French system
         install = os.path.join(unpacked, "scripts/install.sh")
         code, output = run_in_terminal([install, "--no-deps", "--no-camera"], french)
-        check("install.sh en français", code == 0 and "vKeep est installé" in output and "Ta machine" in output
+        check("install.sh in French", code == 0 and "vKeep est installé" in output and "Ta machine" in output
               and "Your machine" not in output, output[-400:])
         os.makedirs(os.path.join(state, "vkeep"))
         code, output = run([uninstall, "--purge"], french, input_text="o\n")
-        check("uninstall.sh en français, confirmé par « o »", code == 0 and "vKeep est désinstallé" in output
+        check("uninstall.sh in French, confirmed with 'o'", code == 0 and "vKeep est désinstallé" in output
               and not os.path.exists(os.path.join(state, "vkeep")), output[-400:])
         for script in (install, uninstall):
             name = os.path.basename(script)
             code, output = run([script, "--help"], env)
-            check(f"{name} --help en anglais", code == 0 and "Usage: " in output and not accented(output), output)
+            check(f"{name} --help in English", code == 0 and "Usage: " in output and not accented(output), output)
             code, output = run([script, "--help"], french)
-            check(f"{name} --help en français", code == 0 and "Usage : " in output, output)
+            check(f"{name} --help in French", code == 0 and "Usage : " in output, output)
         _, output = run([install, "--help"], dict(french, LC_ALL="C.UTF-8"))
-        check("LC_ALL passe avant LC_MESSAGES", "Usage: " in output, output)
+        check("LC_ALL takes precedence over LC_MESSAGES", "Usage: " in output, output)
         _, output = run([install, "--help"], dict(env, LC_MESSAGES="de_DE.UTF-8"))
-        check("une autre langue donne l'anglais", "Usage: " in output, output)
+        check("any other language gets English", "Usage: " in output, output)
 
         # Error cases, without installing anything
         code, output = run([os.path.join(unpacked, "scripts/install.sh"), "--inconnu"], env)
-        check("rejette une option inconnue", code == 2 and not os.path.exists(binary))
+        check("install.sh rejects an unknown option", code == 2 and not os.path.exists(binary))
         code, output = run([uninstall, "--inconnu"], env)
-        check("uninstall rejette une option inconnue", code == 2)
+        check("uninstall.sh rejects an unknown option", code == 2)
 
         broken = os.path.join(tmp, "broken")
         shutil.copytree(unpacked, broken)
         with open(os.path.join(broken, "build/vkeep"), "w") as f:
             f.write("#!/bin/false\n")
         code, output = run([os.path.join(broken, "scripts/install.sh"), "--no-deps", "--no-camera"], env)
-        check("refuse un binaire qui ne démarre pas", code == 1 and "install from source" in output and not os.path.exists(binary), output[-300:])
+        check("refuses a binary that does not start", code == 1 and "install from source" in output and not os.path.exists(binary), output[-300:])
 
         empty = os.path.join(tmp, "empty")
         shutil.copytree(unpacked, empty)
         os.remove(os.path.join(empty, "build/vkeep"))
         code, output = run([os.path.join(empty, "scripts/install.sh"), "--no-deps"], env)
-        check("signale une archive incomplète", code == 1 and "incomplete" in output, output)
+        check("reports an incomplete archive", code == 1 and "incomplete" in output, output)
 
-    print(f"\n{len(failures)} échec(s)" if failures else "\nTous les tests passent")
+    print(f"\n{len(failures)} failure(s)" if failures else "\nAll tests pass")
     sys.exit(1 if failures else 0)
 
 

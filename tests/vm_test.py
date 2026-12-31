@@ -25,7 +25,7 @@ failures = []
 
 
 def check(name, condition, detail=""):
-    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f" : {detail}" if detail and not condition else ""), flush=True)
+    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f": {detail}" if detail and not condition else ""), flush=True)
     if not condition:
         failures.append(name)
 
@@ -197,18 +197,18 @@ def scenario_all(root, initramfs):
     vm = Vm(root, initramfs, "-a")
     try:
         vm.shot("all-locked")
-        check("-a : démarre sur tty1", vm.active() == "tty1", vm.log[-400:])
-        check("-a : Alt-F2 refusé", vm.switch(2) == "tty1")
+        check("-a: starts on tty1", vm.active() == "tty1", vm.log[-400:])
+        check("-a: Alt-F2 refused", vm.switch(2) == "tty1")
         vm.serial(b"C")
-        check("-a : VT_ACTIVATE par root refusé aussi", vm.active() == "tty1", vm.log[-200:])
+        check("-a: VT_ACTIVATE by root refused too", vm.active() == "tty1", vm.log[-200:])
         vm.type("mauvais")
         vm.shot("all-checking")
         vm.pump(3)
         vm.shot("all-wrong-password")
-        check("-a : un mauvais mot de passe ne déverrouille pas", "VM: exit" not in vm.log)
+        check("-a: a wrong password does not unlock", "VM: exit" not in vm.log)
         vm.serial(b"L")
-        check("-a : sans webcam, le verrou tient et le note", "no-photo:no-camera" in vm.log, vm.log[-300:])
-        check("-a : Alt-F2 toujours refusé après un échec", vm.switch(2) == "tty1")
+        check("-a: without a webcam, the lock holds and logs it", "no-photo:no-camera" in vm.log, vm.log[-300:])
+        check("-a: Alt-F2 still refused after a failure", vm.switch(2) == "tty1")
         vm.type("presque")
         vm.pump(3)
         vm.key("t")
@@ -217,10 +217,10 @@ def scenario_all(root, initramfs):
         vm.shot("all-typing")
         vm.key("ctrl-u")
         vm.type(PASSWORD)
-        check("-a : le vrai pam_unix accepte le bon mot de passe", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
+        check("-a: the real pam_unix accepts the correct password", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
         vm.pump(0.5)
         vm.shot("all-unlocked")
-        check("-a : Alt-F2 refonctionne après le déverrouillage", vm.switch(2) == "tty2")
+        check("-a: Alt-F2 works again after unlocking", vm.switch(2) == "tty2")
     finally:
         vm.close()
 
@@ -229,15 +229,15 @@ def scenario_current(root, initramfs):
     vm = Vm(root, initramfs, "none")
     try:
         vm.shot("current-locked")
-        check("classique : Alt-F2 reste permis", vm.switch(2) == "tty2")
-        check("classique : retour sur tty1", vm.switch(1) == "tty1")
-        check("classique : toujours verrouillé au retour", "VM: exit" not in vm.log)
+        check("default: Alt-F2 stays allowed", vm.switch(2) == "tty2")
+        check("default: back on tty1", vm.switch(1) == "tty1")
+        check("default: still locked on return", "VM: exit" not in vm.log)
         vm.type("mauvais")
         vm.pump(3)
         vm.serial(b"L")
-        check("classique : la caméra n'est pas utilisée", "wrong-password no-photo:not-requested" in vm.log, vm.log[-300:])
+        check("default: the camera is not used", "wrong-password no-photo:not-requested" in vm.log, vm.log[-300:])
         vm.type(PASSWORD)
-        check("classique : déverrouille", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
+        check("default: unlocks", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
     finally:
         vm.close()
 
@@ -245,14 +245,14 @@ def scenario_current(root, initramfs):
 def scenario_photo(root, initramfs):
     vm = Vm(root, initramfs, "-a,--camera=/dev/video0")
     try:
-        check("photo : Alt-F2 refusé", vm.switch(2) == "tty1")
+        check("photo: Alt-F2 refused", vm.switch(2) == "tty1")
         vm.pump(0.5)
         vm.shot("photo-console-switch")
         vm.serial(b"L")
-        check("photo : le changement de console est noté avec sa photo",
+        check("photo: the console switch is logged with its photo",
               re.search(r"console-switch /tmp/state/vkeep/\S+\.jpg", vm.log) is not None, vm.log[-300:])
         vm.type(PASSWORD)
-        check("photo : déverrouille", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
+        check("photo: unlocks", vm.wait_for("VM: exit=0", 8), vm.log[-300:])
         vm.pump(0.5)
         vm.shot("photo-summary")
     finally:
@@ -262,25 +262,25 @@ def scenario_photo(root, initramfs):
 def scenario_killed(root, initramfs):
     vm = Vm(root, initramfs, "-a")
     try:
-        check("mort du processus : Alt-F2 refusé avant", vm.switch(2) == "tty1")
+        check("killed process: Alt-F2 refused before", vm.switch(2) == "tty1")
         vm.serial(b"K")
-        check("mort du processus : SIGKILL reçu", vm.wait_for("signal=9", 3), vm.log[-200:])
-        check("mort du processus : la console n'est pas figée", vm.switch(2) == "tty2")
+        check("killed process: SIGKILL received", vm.wait_for("signal=9", 3), vm.log[-200:])
+        check("killed process: the console is not frozen", vm.switch(2) == "tty2")
     finally:
         vm.close()
 
 
 def main():
     if not os.access(KERNEL, os.R_OK) or shutil.which("qemu-system-x86_64") is None:
-        sys.exit(f"QEMU ou {KERNEL} indisponible")
+        sys.exit(f"QEMU or {KERNEL} unavailable")
     with tempfile.TemporaryDirectory() as root:
         initramfs = build_initramfs(root)
         scenario_all(root, initramfs)
         scenario_current(root, initramfs)
         scenario_photo(root, initramfs)
         scenario_killed(root, initramfs)
-    print(f"\n{len(failures)} échec(s)" if failures else "\nTous les tests passent")
-    print(f"Captures : {SCREENS}")
+    print(f"\n{len(failures)} failure(s)" if failures else "\nAll tests pass")
+    print(f"Screenshots: {SCREENS}")
     sys.exit(1 if failures else 0)
 
 
