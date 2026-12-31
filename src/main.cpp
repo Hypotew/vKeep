@@ -16,6 +16,7 @@
 #include "auth.hpp"
 #include "camera.hpp"
 #include "frontend.hpp"
+#include "i18n.hpp"
 #include "notify.hpp"
 #include "tty.hpp"
 #include "vt_guard.hpp"
@@ -28,26 +29,36 @@ constexpr int RETRY_PAUSE_MS = 2000;
 #endif
 
 void print_usage(std::ostream& out, const char* program) {
-    out << "Utilisation : " << program << " [options]\n"
-        << "Verrouille la console jusqu'à la saisie du mot de passe.\n\n"
-        << "  -a, --all         verrouille toutes les consoles virtuelles et photographie chaque tentative\n"
-        << "      --camera=DEV  webcam à utiliser avec -a (détectée automatiquement sinon)\n"
-        << "      --test-notify envoie un message de test sur le webhook Discord configuré\n"
-        << "  -v, --version     affiche la version\n"
-        << "  -h, --help        affiche cette aide\n";
+    if (french()) {
+        out << "Utilisation : " << program << " [options]\n"
+            << "Verrouille la console jusqu'à la saisie du mot de passe.\n\n"
+            << "  -a, --all         verrouille toutes les consoles virtuelles et photographie chaque tentative\n"
+            << "      --camera=DEV  webcam à utiliser avec -a (détectée automatiquement sinon)\n"
+            << "      --test-notify envoie un message de test sur le webhook Discord configuré\n"
+            << "  -v, --version     affiche la version\n"
+            << "  -h, --help        affiche cette aide\n";
+        return;
+    }
+    out << "Usage: " << program << " [options]\n"
+        << "Locks the console until the password is entered.\n\n"
+        << "  -a, --all         locks all virtual consoles and photographs each attempt\n"
+        << "      --camera=DEV  webcam to use with -a (detected automatically otherwise)\n"
+        << "      --test-notify sends a test message to the configured Discord webhook\n"
+        << "  -v, --version     prints the version\n"
+        << "  -h, --help        prints this help\n";
 }
 
 const passwd& current_user() {
     const passwd* entry = getpwuid(getuid());
     if (entry == nullptr)
-        throw std::runtime_error("utilisateur courant inconnu");
+        throw std::runtime_error(tr("unknown current user", "utilisateur courant inconnu"));
     return *entry;
 }
 
 std::string duration_text(std::chrono::steady_clock::duration elapsed) {
     const auto minutes = std::chrono::duration_cast<std::chrono::minutes>(elapsed).count();
     if (minutes < 1)
-        return "moins d'une minute";
+        return tr("less than a minute", "moins d'une minute");
     if (minutes < 60)
         return std::to_string(minutes) + " min";
     const auto rest = minutes % 60;
@@ -55,36 +66,42 @@ std::string duration_text(std::chrono::steady_clock::duration elapsed) {
 }
 
 std::string attempts_text(std::size_t count) {
-    return count == 0 ? "aucune" : std::to_string(count);
+    return count == 0 ? tr("none", "aucune") : std::to_string(count);
 }
 
 NotifyConfig read_config(const std::string& home) {
     NotifyConfig config = load_notify_config(home);
     for (const std::string& warning : config.warnings)
-        std::cerr << "vkeep : " << warning << '\n';
+        std::cerr << tr("vkeep: ", "vkeep : ") << warning << '\n';
     return config;
 }
 
 int test_notify() {
     const NotifyConfig config = read_config(current_user().pw_dir);
     if (config.webhook.empty()) {
-        std::cerr << "vkeep : aucun webhook configuré. Ajoute cette ligne dans " << config.path << " :\n"
+        std::cerr << tr("vkeep: no webhook configured. Add this line to ", "vkeep : aucun webhook configuré. Ajoute cette ligne dans ")
+                  << config.path << tr(":\n", " :\n")
                   << "  discord_webhook = https://discord.com/api/webhooks/...\n";
         return 1;
     }
     Notifier notifier(config.webhook, "/dev/null");
     Alert alert;
-    alert.headline = "🔔 Test des alertes depuis **" + notifier.host() + "**";
-    alert.title = "🔔 Test des alertes";
-    alert.description = "Tout fonctionne : les alertes de cette machine arriveront dans ce salon.";
+    alert.headline = tr("🔔 Alert test from **", "🔔 Test des alertes depuis **") + notifier.host() + "**";
+    alert.title = tr("🔔 Alert test", "🔔 Test des alertes");
+    alert.description = tr("Everything works: alerts from this machine will arrive in this channel.",
+                           "Tout fonctionne : les alertes de cette machine arriveront dans ce salon.");
     alert.color = alert_color::VIOLET;
     alert.fields = {{"Machine", notifier.host()}};
     const int code = notifier.send_and_wait(alert);
     if (code == 0) {
-        std::cout << "Message envoyé : il doit être arrivé sur ton salon Discord.\n";
+        std::cout << tr("Message sent: it should now be in your Discord channel.\n",
+                        "Message envoyé : il doit être arrivé sur ton salon Discord.\n");
         return 0;
     }
-    std::cerr << "vkeep : échec de l'envoi" << (code == -1 ? " (curl est-il installé ?)" : " (curl : code " + std::to_string(code) + ")") << '\n';
+    std::cerr << tr("vkeep: sending failed", "vkeep : échec de l'envoi")
+              << (code == -1 ? tr(" (is curl installed?)", " (curl est-il installé ?)")
+                             : tr(" (curl: code ", " (curl : code ") + std::to_string(code) + ")")
+              << '\n';
     return 1;
 }
 
@@ -115,7 +132,8 @@ int unlock_loop(Frontend& frontend, const std::string& user, const std::string& 
 
 int run(bool all_consoles, const std::string& chosen_camera) {
     if (!pam_service_available())
-        throw std::runtime_error("service PAM « vkeep » introuvable, personne ne pourrait déverrouiller : lance sudo make install");
+        throw std::runtime_error(tr("PAM service \"vkeep\" not found, nobody could unlock: run sudo make install",
+                                    "service PAM « vkeep » introuvable, personne ne pourrait déverrouiller : lance sudo make install"));
 
     const passwd& account = current_user();
     const std::string user = account.pw_name;
@@ -123,7 +141,8 @@ int run(bool all_consoles, const std::string& chosen_camera) {
     const NotifyConfig config = read_config(home);
     Tty tty;
     if (all_consoles && !tty.is_virtual_console())
-        throw std::runtime_error(tty.path() + " n'est pas une console virtuelle : -a ne peut pas tout verrouiller");
+        throw std::runtime_error(tty.path() + tr(" is not a virtual console: -a cannot lock everything",
+                                                " n'est pas une console virtuelle : -a ne peut pas tout verrouiller"));
 
     prctl(PR_SET_DUMPABLE, 0); // no core dump or ptrace exposing the password
 
@@ -147,13 +166,13 @@ int run(bool all_consoles, const std::string& chosen_camera) {
     AttemptLog attempts(home, photos_wanted, camera, notifier);
     const auto locked_at = std::chrono::steady_clock::now();
     const std::string& host = notifier.host();
-    const std::string scope = all_consoles ? "toutes les consoles"
+    const std::string scope = all_consoles ? tr("all consoles", "toutes les consoles")
                               : tty.path().starts_with("/dev/") ? tty.path().substr(5) : tty.path();
     Alert locked;
-    locked.headline = "🔒 **" + host + "** est verrouillé";
-    locked.title = "🔒 Session verrouillée";
+    locked.headline = "🔒 **" + host + tr("** is locked", "** est verrouillé");
+    locked.title = tr("🔒 Session locked", "🔒 Session verrouillée");
     locked.color = alert_color::BLUE;
-    locked.fields = {{"Machine", host}, {"Compte", user}, {"Consoles", scope}};
+    locked.fields = {{"Machine", host}, {tr("Account", "Compte"), user}, {"Consoles", scope}};
     notifier.send(locked, true);
     int status = 1;
     {
@@ -163,15 +182,16 @@ int run(bool all_consoles, const std::string& chosen_camera) {
     attempts.finish();
     const std::string elapsed = duration_text(std::chrono::steady_clock::now() - locked_at);
     Alert ended;
-    ended.fields = {{"Machine", host}, {"Durée", elapsed}, {"Tentatives", attempts_text(attempts.count())}};
+    ended.fields = {{"Machine", host}, {tr("Duration", "Durée"), elapsed}, {tr("Attempts", "Tentatives"), attempts_text(attempts.count())}};
     if (status == 0) {
-        ended.headline = "🔓 **" + host + "** est déverrouillé";
-        ended.title = "🔓 Session déverrouillée";
+        ended.headline = "🔓 **" + host + tr("** is unlocked", "** est déverrouillé");
+        ended.title = tr("🔓 Session unlocked", "🔓 Session déverrouillée");
         ended.color = alert_color::GREEN;
     } else {
-        ended.headline = "❔ Verrou de **" + host + "** interrompu";
-        ended.title = "❔ Verrou interrompu";
-        ended.description = "Le terminal a été fermé sans que le mot de passe soit saisi.";
+        ended.headline = tr("❔ Lock on **", "❔ Verrou de **") + host + tr("** interrupted", "** interrompu");
+        ended.title = tr("❔ Lock interrupted", "❔ Verrou interrompu");
+        ended.description = tr("The terminal was closed without the password being entered.",
+                               "Le terminal a été fermé sans que le mot de passe soit saisi.");
         ended.color = alert_color::AMBER;
     }
     notifier.send(ended, true);
@@ -237,7 +257,7 @@ int main(int argc, char** argv) {
             return test_notify();
         return run(all_consoles, camera);
     } catch (const std::exception& error) {
-        std::cerr << argv[0] << " : " << error.what() << '\n';
+        std::cerr << argv[0] << tr(": ", " : ") << error.what() << '\n';
         return 1;
     }
 }

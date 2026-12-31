@@ -12,6 +12,7 @@
 #include <fstream>
 #include <thread>
 
+#include "i18n.hpp"
 #include "notify.hpp"
 
 #include <fcntl.h>
@@ -44,8 +45,9 @@ const char* attempt_key(Attempt attempt) {
     return attempt == Attempt::WrongPassword ? "wrong-password" : "console-switch";
 }
 
-const char* attempt_label(Attempt attempt) {
-    return attempt == Attempt::WrongPassword ? "mauvais mot de passe" : "changement de console";
+std::string attempt_label(Attempt attempt) {
+    return attempt == Attempt::WrongPassword ? tr("wrong password", "mauvais mot de passe")
+                                             : tr("console switch", "changement de console");
 }
 
 // ffmpeg runs in its own process: the lock never waits for the camera or depends on it.
@@ -120,18 +122,19 @@ void AttemptLog::record(Attempt attempt) {
         journal << ' ' << (photo.empty() ? "no-photo:" + problem : photo) << '\n';
 
         Alert alert;
-        const std::string title = attempt == Attempt::WrongPassword ? "Mauvais mot de passe" : "Changement de console refusé";
-        alert.headline = "⚠️ " + title + " sur **" + notifier_.host() + "**";
+        const std::string title = attempt == Attempt::WrongPassword ? tr("Wrong password", "Mauvais mot de passe")
+                                                                    : tr("Console switch refused", "Changement de console refusé");
+        alert.headline = "⚠️ " + title + tr(" on **", " sur **") + notifier_.host() + "**";
         alert.title = "⚠️ " + title;
         alert.color = alert_color::CORAL;
-        alert.fields = {{"Machine", notifier_.host()}, {"Tentative", "n° " + std::to_string(entries_.size())}};
+        alert.fields = {{"Machine", notifier_.host()}, {tr("Attempt", "Tentative"), tr("#", "n° ") + std::to_string(entries_.size())}};
         if (!photo.empty()) {
             alert.photo = photo; // sent along with the photo, once taken
             pending_alert_ = std::move(alert);
         } else {
             // Too soon or capture in progress: the previous photo already shows the person.
             if (photos_wanted_ && problem != "too-soon" && problem != "capture-running")
-                alert.fields.emplace_back("Photo", problem == "no-camera" ? "aucune caméra" : "impossible");
+                alert.fields.emplace_back("Photo", problem == "no-camera" ? tr("no camera", "aucune caméra") : tr("failed", "impossible"));
             notifier_.send(alert);
         }
     } catch (const std::exception&) {
@@ -208,7 +211,7 @@ void AttemptLog::capture_done(bool succeeded) {
     const bool usable = succeeded && std::filesystem::file_size(alert.photo, error) > 0 && !error;
     if (!usable) {
         alert.photo.clear();
-        alert.fields.emplace_back("Photo", "impossible");
+        alert.fields.emplace_back("Photo", tr("failed", "impossible"));
     }
     notifier_.send(alert);
 }
@@ -218,7 +221,8 @@ std::string AttemptLog::summary() const {
         return "";
 
     std::string text = "\033[91m!\033[0m " + std::to_string(entries_.size()) +
-                       (entries_.size() == 1 ? " tentative" : " tentatives") + " pendant le verrouillage\n";
+                       (entries_.size() == 1 ? tr(" attempt", " tentative") : tr(" attempts", " tentatives")) +
+                       tr(" while locked\n", " pendant le verrouillage\n");
     const std::size_t first = entries_.size() > MAX_SUMMARY_LINES ? entries_.size() - MAX_SUMMARY_LINES : 0;
     std::error_code error;
     for (std::size_t i = first; i < entries_.size(); ++i) {
@@ -227,9 +231,9 @@ std::string AttemptLog::summary() const {
         if (!entry.photo.empty() && std::filesystem::exists(entry.photo, error))
             text += "  \033[90m" + entry.photo + "\033[0m";
         else if (photos_wanted_)
-            text += "  \033[90m(pas de photo)\033[0m";
+            text += "  \033[90m" + tr("(no photo)", "(pas de photo)") + "\033[0m";
         text += '\n';
     }
-    text += "  \033[90mJournal : " + directory_ + "/attempts.log\033[0m\n";
+    text += "  \033[90m" + tr("Log: ", "Journal : ") + directory_ + "/attempts.log\033[0m\n";
     return text;
 }

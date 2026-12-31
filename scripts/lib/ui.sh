@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # Display for the install and uninstall scripts: logo, steps, spinner,
 # summary. Outside a terminal (CI, redirection, NO_COLOR): plain text.
+# Needs lib/i18n.sh, loaded first.
 
 UI_FANCY=0
 if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]] && [[ $(locale charmap 2>/dev/null) == UTF-8 ]]; then
@@ -55,7 +56,7 @@ _UI_LOGO=(
 ui_banner() {
     local subtitle=$1 width=41 pad=2 y x t line out
     if ((!UI_FANCY)); then
-        printf '\n== vKeep : %s ==\n\n' "$subtitle"
+        printf '\n== %s%s ==\n\n' "$(msg "vKeep: " "vKeep : ")" "$subtitle"
         return
     fi
     printf '\n'
@@ -112,7 +113,7 @@ _ui_cleanup() {
     true
 }
 trap _ui_cleanup EXIT
-trap 'printf "\n"; ui_err "Interrompu."; exit 130' INT
+trap 'printf "\n"; ui_err "$(msg "Interrupted." "Interrompu.")"; exit 130' INT
 
 # ui_run "Label" command args…: output goes to the log, its tail is shown on failure.
 ui_run() {
@@ -144,7 +145,7 @@ ui_run() {
     else
         printf '  %s✘%s %s\n' "$RED" "$R" "$label"
         tail -n +"$from" "$UI_LOG" | tail -n 12 | cut -c1-$(($(ui_cols) - 10)) | sed "s/^/      ${GREY}│${R} /"
-        printf '      %sJournal complet : %s%s\n' "$GREY" "${UI_LOG/#$HOME/\~}" "$R"
+        printf '      %s%s %s%s\n' "$GREY" "$(msg "Full log:" "Journal complet :")" "${UI_LOG/#$HOME/\~}" "$R"
     fi
     return $rc
 }
@@ -153,14 +154,14 @@ ui_run() {
 ui_sudo() {
     sudo -n true 2>/dev/null && return 0
     ui_info "$1"
-    sudo -v -p "  ${YELLOW}?${R} Mot de passe administrateur : "
+    sudo -v -p "  ${YELLOW}?${R} $(msg "Administrator password:" "Mot de passe administrateur :") "
 }
 
 # ui_confirm "Question": yes with UI_YES=1, otherwise asks (default is no).
 ui_confirm() {
     ((${UI_YES:-0})) && return 0
     local answer
-    read -r -p "  ${YELLOW}?${R} $1 ${GREY}[o/N]${R} " answer
+    read -r -p "  ${YELLOW}?${R} $1 ${GREY}$(msg "[y/N]" "[o/N]")${R} " answer
     [[ $answer =~ ^[oOyY] ]]
 }
 

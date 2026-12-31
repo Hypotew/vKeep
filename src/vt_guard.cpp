@@ -6,6 +6,8 @@
 
 #include <sys/ioctl.h>
 
+#include "i18n.hpp"
+
 namespace {
 
 volatile sig_atomic_t guarded_fd = -1;
@@ -31,7 +33,7 @@ void install_handler(int signum, void (*handler)(int)) {
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_RESTART;
     if (sigaction(signum, &action, nullptr) != 0)
-        throw std::runtime_error("impossible d'installer les gestionnaires de signaux");
+        throw std::runtime_error(tr("cannot install the signal handlers", "impossible d'installer les gestionnaires de signaux"));
 }
 
 } // namespace
@@ -44,7 +46,7 @@ bool consume_console_switch_attempt() {
 
 VtGuard::VtGuard(int tty_fd) : fd_(tty_fd) {
     if (ioctl(fd_, VT_GETMODE, &saved_) != 0)
-        throw std::runtime_error("impossible de lire le mode de la console");
+        throw std::runtime_error(tr("cannot read the console mode", "impossible de lire le mode de la console"));
 
     guarded_fd = fd_;
     install_handler(SIGUSR1, refuse_release);
@@ -57,7 +59,7 @@ VtGuard::VtGuard(int tty_fd) : fd_(tty_fd) {
     locked.acqsig = SIGUSR2;
     locked.frsig = 0;
     if (ioctl(fd_, VT_SETMODE, &locked) != 0)
-        throw std::runtime_error("impossible de bloquer le changement de console");
+        throw std::runtime_error(tr("cannot block console switching", "impossible de bloquer le changement de console"));
 }
 
 VtGuard::~VtGuard() {

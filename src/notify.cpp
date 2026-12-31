@@ -19,6 +19,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "i18n.hpp"
+
 extern char** environ;
 
 namespace {
@@ -109,7 +111,7 @@ std::string payload_json(const Alert& alert) {
 std::string local_host() {
     std::array<char, HOST_NAME_MAX + 1> name{};
     if (gethostname(name.data(), name.size() - 1) != 0 || name[0] == '\0')
-        return "machine";
+        return tr("computer", "machine");
     return name.data();
 }
 
@@ -124,7 +126,8 @@ NotifyConfig load_notify_config(const std::string& home) {
 
     struct stat info{};
     if (stat(config.path.c_str(), &info) == 0 && (info.st_mode & 077) != 0)
-        config.warnings.push_back(config.path + " est lisible par d'autres comptes, qui pourraient écrire sur ton salon : chmod 600 " + config.path);
+        config.warnings.push_back(config.path + tr(" is readable by other accounts, which could post to your channel: chmod 600 ",
+                                                   " est lisible par d'autres comptes, qui pourraient écrire sur ton salon : chmod 600 ") + config.path);
 
     std::string line;
     int number = 0;
@@ -135,7 +138,7 @@ NotifyConfig load_notify_config(const std::string& home) {
             continue;
         const auto equal = line.find('=');
         if (equal == std::string::npos) {
-            config.warnings.push_back(config.path + ", ligne " + std::to_string(number) + " : il manque « = »");
+            config.warnings.push_back(config.path + tr(", line ", ", ligne ") + std::to_string(number) + tr(": missing \"=\"", " : il manque « = »"));
             continue;
         }
         const std::string key = trim(line.substr(0, equal));
@@ -143,10 +146,11 @@ NotifyConfig load_notify_config(const std::string& home) {
         if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
             value = value.substr(1, value.size() - 2);
         if (key != "discord_webhook") {
-            config.warnings.push_back(config.path + ", ligne " + std::to_string(number) + " : réglage inconnu « " + key + " »");
+            config.warnings.push_back(config.path + tr(", line ", ", ligne ") + std::to_string(number) + tr(": unknown setting \"", " : réglage inconnu « ") + key + tr("\"", " »"));
         } else if (value.rfind("https://", 0) != 0 || value.find_first_of(" \t") != std::string::npos) {
-            config.warnings.push_back(config.path + ", ligne " + std::to_string(number) +
-                                      " : discord_webhook doit être une adresse https://, alertes désactivées");
+            config.warnings.push_back(config.path + tr(", line ", ", ligne ") + std::to_string(number) +
+                                      tr(": discord_webhook must be an https:// address, alerts disabled",
+                                         " : discord_webhook doit être une adresse https://, alertes désactivées"));
             config.webhook.clear();
         } else {
             config.webhook = value;
@@ -168,9 +172,10 @@ void Notifier::send(const Alert& alert, bool essential) {
                 if (!suspended_) {
                     suspended_ = true;
                     Alert pause;
-                    pause.headline = "⏸️ Alertes suspendues sur **" + host_ + "**";
-                    pause.title = "⏸️ Alertes suspendues";
-                    pause.description = "Trop de tentatives : plus d'alerte jusqu'au déverrouillage, qui sera signalé avec le bilan.";
+                    pause.headline = tr("⏸️ Alerts suspended on **", "⏸️ Alertes suspendues sur **") + host_ + "**";
+                    pause.title = tr("⏸️ Alerts suspended", "⏸️ Alertes suspendues");
+                    pause.description = tr("Too many attempts: no more alerts until unlocking, which will be reported with a summary.",
+                                           "Trop de tentatives : plus d'alerte jusqu'au déverrouillage, qui sera signalé avec le bilan.");
                     pause.color = alert_color::AMBER;
                     pause.fields = {{"Machine", host_}};
                     const pid_t pid = spawn(pause, false);
@@ -180,7 +185,7 @@ void Notifier::send(const Alert& alert, bool essential) {
                 return;
             }
             if (running_.size() >= MAX_RUNNING) {
-                log_error("alerte abandonnée : trop d'envois en cours");
+                log_error(tr("alert dropped: too many sends in progress", "alerte abandonnée : trop d'envois en cours"));
                 return;
             }
             ++sent_;
@@ -199,7 +204,7 @@ void Notifier::poll() {
         if (waitpid(pid, &status, WNOHANG) != pid)
             return false;
         if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-            log_error("échec de l'envoi (curl : code " + std::to_string(WIFEXITED(status) ? WEXITSTATUS(status) : -1) + ")");
+            log_error(tr("send failed (curl: code ", "échec de l'envoi (curl : code ") + std::to_string(WIFEXITED(status) ? WEXITSTATUS(status) : -1) + ")");
         return true;
     });
 }
@@ -253,7 +258,7 @@ pid_t Notifier::spawn(const Alert& alert, bool to_terminal) {
     close(pipe_fds[0]);
     if (status != 0) {
         close(pipe_fds[1]);
-        log_error(std::string("curl n'a pas pu être lancé : ") + std::strerror(status));
+        log_error(tr("curl could not be started: ", "curl n'a pas pu être lancé : ") + std::strerror(status));
         return -1;
     }
 

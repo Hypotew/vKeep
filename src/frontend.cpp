@@ -10,6 +10,7 @@
 #include <pthread.h>
 #include <sys/mman.h>
 
+#include "i18n.hpp"
 #include "vt_guard.hpp"
 
 namespace {
@@ -43,7 +44,7 @@ std::string localized_prompt(const char* prompt) {
     std::string text = prompt != nullptr ? prompt : "";
     while (!text.empty() && (text.back() == ' ' || text.back() == ':'))
         text.pop_back();
-    return text.empty() || text == "Password" ? "Mot de passe" : text;
+    return text.empty() || text == "Password" ? tr("Password", "Mot de passe") : text;
 }
 
 } // namespace
@@ -68,7 +69,7 @@ Frontend::Frontend(Tty& tty, const std::string& user, bool all_consoles, Attempt
                                                 std::strcmp(colorterm, "24bit") == 0);
     const std::time_t started = std::time(nullptr);
     localtime_r(&started, &state_.locked_at);
-    state_.prompt = "Mot de passe";
+    state_.prompt = tr("Password", "Mot de passe");
     state_.checking = true;
 
     tty_.enter_raw_mode();
@@ -122,7 +123,7 @@ void Frontend::watch_attempts() {
     if (consume_console_switch_attempt()) {
         attempts_.record(Attempt::ConsoleSwitch);
         state_.status_kind = StatusKind::Error;
-        state_.status = "Changement de console refusé";
+        state_.status = tr("Console switch refused", "Changement de console refusé");
     }
 }
 
@@ -272,7 +273,7 @@ char* Frontend::ask(const char* prompt, bool echo) {
 
 void Frontend::notice(const char* message, bool is_error) {
     stop_spinner();
-    state_.checking = false; // otherwise "Vérification..." would hide the message
+    state_.checking = false; // otherwise "Checking..." would hide the message
     state_.status_kind = is_error ? StatusKind::Error : StatusKind::Info;
     state_.status = message != nullptr ? message : "";
     draw();
@@ -289,8 +290,8 @@ void Frontend::report_wrong_password() {
     state_.checking = false;
     state_.status_kind = StatusKind::Error;
     state_.status = failures_ == 1
-                        ? "Mot de passe incorrect"
-                        : "Mot de passe incorrect (" + std::to_string(failures_) + " échecs)";
+                        ? tr("Wrong password", "Mot de passe incorrect")
+                        : tr("Wrong password (", "Mot de passe incorrect (") + std::to_string(failures_) + tr(" failures)", " échecs)");
     draw();
 }
 
@@ -306,7 +307,7 @@ void Frontend::report_success() {
     stop_spinner();
     state_.checking = false;
     state_.status_kind = StatusKind::Success;
-    state_.status = "Déverrouillé";
+    state_.status = tr("Unlocked", "Déverrouillé");
     draw();
     std::this_thread::sleep_for(SUCCESS_PAUSE);
 }
