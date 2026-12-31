@@ -22,7 +22,7 @@ failures = []
 
 
 def check(name, condition, detail=""):
-    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f" : {detail}" if detail and not condition else ""))
+    print(f"{'ok  ' if condition else 'FAIL'} {name}" + (f": {detail}" if detail and not condition else ""))
     if not condition:
         failures.append(name)
 
@@ -137,7 +137,7 @@ def main():
                # Never the real configuration: the tests would post to the real channel.
                "XDG_CONFIG_HOME": os.path.join(root, "no-config")}
         run_tests(env, root)
-    print(f"\n{len(failures)} échec(s)" if failures else "\nTous les tests passent")
+    print(f"\n{len(failures)} failure(s)" if failures else "\nAll tests pass")
     sys.exit(1 if failures else 0)
 
 
@@ -166,26 +166,26 @@ def run_photo_tests(env, root):
     s.read(0.3)
     s.send("faux2\r")
     s.read(0.3)
-    check("photographie une tentative", os.path.exists(calls))
+    check("photographs an attempt", os.path.exists(calls))
     args = open(calls).read() if os.path.exists(calls) else ""
-    check("utilise la caméra demandée", "/dev/videoTEST" in args, args)
-    check("une seule photo pour deux échecs rapprochés", args.count("\n") == 1, args)
-    check("n'attend pas la caméra pour redemander", s.alive())
+    check("uses the requested camera", "/dev/videoTEST" in args, args)
+    check("only one photo for two failures in quick succession", args.count("\n") == 1, args)
+    check("does not wait for the camera before prompting again", s.alive())
     s.send(PASSWORD + "\r")
     code = s.wait(6.0)
-    check("déverrouille avec une photo prise", code == 0, f"code={code}")
+    check("unlocks after taking a photo", code == 0, f"code={code}")
     text = s.output.decode(errors="replace")
-    check("résume les tentatives au déverrouillage", "2 tentatives" in text and ".jpg" in text, text[-300:])
-    check("le mot de passe n'apparaît pas dans le résumé", PASSWORD not in text and "faux" not in text)
+    check("summarizes attempts on unlocking", "2 tentatives" in text and ".jpg" in text, text[-300:])
+    check("the password does not appear in the summary", PASSWORD not in text and "faux" not in text)
     s.stop()
     lines = open(journal).read().splitlines() if os.path.exists(journal) else []
-    check("note les tentatives au journal", len(lines) == 2 and all("wrong-password" in l for l in lines), str(lines))
-    check("le journal ne contient pas les saisies", not any("faux" in l for l in lines), str(lines))
-    check("le journal explique une photo manquante", len(lines) == 2 and "no-photo:too-soon" in lines[1], str(lines))
+    check("records attempts in the log", len(lines) == 2 and all("wrong-password" in l for l in lines), str(lines))
+    check("the log does not contain what was typed", not any("faux" in l for l in lines), str(lines))
+    check("the log explains a missing photo", len(lines) == 2 and "no-photo:too-soon" in lines[1], str(lines))
     photos = [f for f in os.listdir(os.path.dirname(journal)) if f.endswith(".jpg")]
-    check("range la photo avec le journal", len(photos) == 1, str(photos))
+    check("stores the photo next to the log", len(photos) == 1, str(photos))
     mode = os.stat(os.path.dirname(journal)).st_mode & 0o777
-    check("dossier accessible au seul propriétaire", mode == 0o700, oct(mode))
+    check("directory accessible to its owner only", mode == 0o700, oct(mode))
 
     # Without -a: the log, but no camera
     os.remove(calls)
@@ -195,9 +195,9 @@ def run_photo_tests(env, root):
     s.read(0.2)
     s.send(PASSWORD + "\r")
     code = s.wait()
-    check("sans -a, aucune photo", code == 0 and not os.path.exists(calls), f"code={code}")
-    check("sans -a, le résumé reste", b"1 tentative" in s.output)
-    check("sans -a, le journal le dit", "no-photo:not-requested" in open(journal).read().splitlines()[-1])
+    check("without -a, no photo", code == 0 and not os.path.exists(calls), f"code={code}")
+    check("without -a, the summary remains", b"1 tentative" in s.output)
+    check("without -a, the log says so", "no-photo:not-requested" in open(journal).read().splitlines()[-1])
     s.stop()
 
     # ffmpeg missing: the lock works and says so
@@ -209,9 +209,9 @@ def run_photo_tests(env, root):
     s.read(0.2)
     s.send(PASSWORD + "\r")
     code = s.wait()
-    check("sans ffmpeg, le verrou marche", code == 0, f"code={code}")
-    check("sans ffmpeg, le résumé l'indique", "pas de photo".encode() in s.output, repr(s.output[-200:]))
-    check("sans ffmpeg, le journal donne l'erreur", "no-photo:spawn-failed" in open(journal).read().splitlines()[-1],
+    check("without ffmpeg, the lock works", code == 0, f"code={code}")
+    check("without ffmpeg, the summary says so", "pas de photo".encode() in s.output, repr(s.output[-200:]))
+    check("without ffmpeg, the log gives the error", "no-photo:spawn-failed" in open(journal).read().splitlines()[-1],
           open(journal).read()[-200:])
     s.stop()
 
@@ -223,8 +223,8 @@ def run_photo_tests(env, root):
     s.send(PASSWORD + "\r")
     code = s.wait()
     last = open(journal).read().splitlines()[-1]
-    check("détection : le verrou marche, avec ou sans caméra", code == 0, f"code={code}")
-    check("détection : photo, ou absence de caméra expliquée", last.endswith(".jpg") or "no-photo:no-camera" in last, last)
+    check("detection: the lock works, with or without a camera", code == 0, f"code={code}")
+    check("detection: photo, or missing camera explained", last.endswith(".jpg") or "no-photo:no-camera" in last, last)
     s.stop()
 
     # ffmpeg failing: no photo wrongly announced
@@ -235,11 +235,11 @@ def run_photo_tests(env, root):
     s.read(0.3)
     s.send(PASSWORD + "\r")
     code = s.wait()
-    check("caméra en panne : le verrou marche et ne promet pas de photo",
+    check("broken camera: the lock works and does not promise a photo",
           code == 0 and "pas de photo".encode() in s.output, f"code={code}")
     s.stop()
     errors = os.path.join(os.path.dirname(journal), "ffmpeg-errors.log")
-    check("garde les erreurs de ffmpeg", os.path.exists(errors) and "caméra occupée" in open(errors).read())
+    check("keeps ffmpeg errors", os.path.exists(errors) and "caméra occupée" in open(errors).read())
 
     # ffmpeg stuck: it must not hold up unlocking indefinitely
     stuck = make_fake_ffmpeg(root, "ffmpeg-stuck", "trap '' TERM\nsleep 60")
@@ -251,7 +251,7 @@ def run_photo_tests(env, root):
     s.send(PASSWORD + "\r")
     code = s.wait(7.0)
     elapsed = time.monotonic() - start
-    check("caméra bloquée : déverrouille quand même, avec un délai borné", code == 0 and elapsed < 6.5, f"code={code} {elapsed:.1f}s")
+    check("stuck camera: still unlocks, within a bounded delay", code == 0 and elapsed < 6.5, f"code={code} {elapsed:.1f}s")
     s.stop()
 
 
@@ -346,9 +346,9 @@ def run_notify_tests(env, root):
     s.read(0.3)
     s.send("faux\r")
     s.send(PASSWORD + "\r")
-    check("sans configuration : se déverrouille", s.wait() == 0)
+    check("no configuration: unlocks", s.wait() == 0)
     s.stop()
-    check("sans configuration : aucune alerte", sent_messages(calls, 0.5) == [])
+    check("no configuration: no alerts", sent_messages(calls, 0.5) == [])
 
     # Lock, attempt with photo, unlock
     s = Session(dict(env, VKEEP_TEST_CAMERA="/dev/videoTEST"))
@@ -357,29 +357,29 @@ def run_notify_tests(env, root):
     s.read(1.0)  # time for the photo to be taken
     s.send(PASSWORD + "\r")
     code = s.wait(6.0)
-    check("alertes : se déverrouille", code == 0, f"code={code}")
+    check("alerts: unlocks", code == 0, f"code={code}")
     s.stop()
     messages = sent_messages(calls)
     contents = [m["content"] for m in messages]
-    check("alertes : trois messages", len(messages) == 3, str(contents))
-    check("alerte au verrouillage", any("Session verrouillée" in c and "Compte: " in c for c in contents), str(contents))
+    check("alerts: three messages", len(messages) == 3, str(contents))
+    check("alert on locking", any("Session verrouillée" in c and "Compte: " in c for c in contents), str(contents))
     attempt = [m for m in messages if "Mauvais mot de passe" in m["content"]]
-    check("alerte de tentative avec la photo", len(attempt) == 1 and attempt[0]["photo"] is not None
+    check("attempt alert with the photo", len(attempt) == 1 and attempt[0]["photo"] is not None
           and attempt[0]["photo"].endswith(".jpg") and os.path.exists(attempt[0]["photo"]), str(messages))
-    check("la photo s'affiche dans l'embed", len(attempt) == 1 and attempt[0]["photo"] is not None
+    check("the photo is shown in the embed", len(attempt) == 1 and attempt[0]["photo"] is not None
           and attempt[0]["embed"].get("image", {}).get("url") == "attachment://" + os.path.basename(attempt[0]["photo"]),
           str(attempt))
-    check("embed complet : couleur, heure et pied", all(
+    check("complete embed: color, time and footer", all(
         isinstance(m["embed"].get("color"), int) and m["embed"].get("timestamp", "").endswith("Z")
         and m["embed"].get("footer", {}).get("text", "").startswith("vKeep ") for m in messages), str(messages))
-    check("la tentative est numérotée", len(attempt) == 1 and attempt[0]["fields"].get("Tentative") == "n° 1", str(attempt))
-    check("alerte au déverrouillage avec le bilan",
+    check("the attempt is numbered", len(attempt) == 1 and attempt[0]["fields"].get("Tentative") == "n° 1", str(attempt))
+    check("alert on unlocking with the summary",
           any("Session déverrouillée" in m["content"] and m["fields"].get("Tentatives") == "1" and "Durée" in m["fields"]
               for m in messages), str(contents))
-    check("envoie au webhook configuré", all(m["url"] == WEBHOOK for m in messages), str(messages))
-    check("le webhook n'est pas sur la ligne de commande",
+    check("sends to the configured webhook", all(m["url"] == WEBHOOK for m in messages), str(messages))
+    check("the webhook is not on the command line",
           all(m["args"] == "ARGS -q --config -" for m in messages), str([m["args"] for m in messages]))
-    check("le mot de passe ne part jamais", not any(PASSWORD in m["content"] or "faux" in m["content"] for m in messages))
+    check("the password is never sent", not any(PASSWORD in m["content"] or "faux" in m["content"] for m in messages))
     clear(calls)
 
     # Broken camera: the alert is still sent, without a photo
@@ -392,7 +392,7 @@ def run_notify_tests(env, root):
     s.wait()
     s.stop()
     attempt = [m for m in sent_messages(calls) if "Mauvais mot de passe" in m["content"]]
-    check("caméra en panne : alerte sans photo", len(attempt) == 1 and attempt[0]["photo"] is None
+    check("broken camera: alert without a photo", len(attempt) == 1 and attempt[0]["photo"] is None
           and attempt[0]["fields"].get("Photo") == "impossible" and "image" not in attempt[0]["embed"], str(attempt))
     clear(calls)
 
@@ -404,7 +404,7 @@ def run_notify_tests(env, root):
     s.wait()
     s.stop()
     attempt = [m for m in sent_messages(calls) if "Mauvais mot de passe" in m["content"]]
-    check("détection : une alerte par tentative", len(attempt) == 1, str(attempt))
+    check("detection: one alert per attempt", len(attempt) == 1, str(attempt))
     clear(calls)
 
     # Send finished during the lock, with no photo in progress; then terminal closed: also reported
@@ -412,10 +412,10 @@ def run_notify_tests(env, root):
     sent = sent_messages(calls)
     s.read(1.5)  # the screen wakes up every second
     children = child_states(s.pid)
-    check("un envoi terminé ne reste pas en zombie", len(sent) == 1 and s.alive() and children == [], str(children))
+    check("a finished send does not stay a zombie", len(sent) == 1 and s.alive() and children == [], str(children))
     s.stop()
     contents = [m["content"] for m in sent_messages(calls)]
-    check("alerte si le verrou s'arrête sans mot de passe", any("terminal a été fermé" in c for c in contents), str(contents))
+    check("alert if the lock ends without a password", any("terminal a été fermé" in c for c in contents), str(contents))
     clear(calls)
 
     # curl failing: the lock carries on and the error is kept
@@ -424,12 +424,12 @@ def run_notify_tests(env, root):
     s.send("faux\r")
     s.read(0.3)
     s.send(PASSWORD + "\r")
-    check("envoi en échec : se déverrouille", s.wait() == 0)
+    check("failed send: unlocks", s.wait() == 0)
     s.stop()
     sent_messages(calls)
     errors = os.path.join(state, "vkeep", "notify-errors.log")
     log = open(errors).read() if os.path.exists(errors) else ""
-    check("envoi en échec : erreur gardée", "erreur simulée" in log and "code 22" in log, log)
+    check("failed send: error kept", "erreur simulée" in log and "code 22" in log, log)
     clear(calls)
 
     # curl missing: the lock works and logs it
@@ -437,12 +437,12 @@ def run_notify_tests(env, root):
     s = Session(dict(env, PATH=camera, XDG_STATE_HOME=fresh))
     s.read(0.3)
     s.send(PASSWORD + "\r")
-    check("sans curl : se déverrouille", s.wait() == 0)
+    check("without curl: unlocks", s.wait() == 0)
     s.stop()
     fresh_errors = os.path.join(fresh, "vkeep", "notify-errors.log")
-    check("sans curl : erreur gardée", "curl n'a pas pu être lancé" in open(fresh_errors).read())
+    check("without curl: error kept", "curl n'a pas pu être lancé" in open(fresh_errors).read())
     mode = os.stat(fresh_errors).st_mode & 0o777
-    check("journal d'erreurs lisible par le seul propriétaire", mode == 0o600, oct(mode))
+    check("error log readable by its owner only", mode == 0o600, oct(mode))
 
     # Questionable configuration: warned about before locking
     bad = write_config(root, "config-bad", "discord_webhook = http://exemple.org/hook\ncouleur = rouge\nn'importe quoi\n", 0o644)
@@ -452,10 +452,10 @@ def run_notify_tests(env, root):
     s.wait()
     s.stop()
     text = s.output.decode(errors="replace")
-    check("avertit d'une configuration lisible par tous", "chmod 600" in text, text[:400])
-    check("avertit d'un réglage inconnu", "réglage inconnu « couleur »" in text, text[:400])
-    check("avertit d'une ligne sans =", "il manque « = »" in text, text[:400])
-    check("refuse un webhook sans https", "https://" in text and sent_messages(calls, 0.5) == [], text[:400])
+    check("warns about a world-readable configuration", "chmod 600" in text, text[:400])
+    check("warns about an unknown setting", "réglage inconnu « couleur »" in text, text[:400])
+    check("warns about a line without =", "il manque « = »" in text, text[:400])
+    check("refuses a webhook without https", "https://" in text and sent_messages(calls, 0.5) == [], text[:400])
 
     quoted = write_config(root, "config-quoted", f'discord_webhook = "{WEBHOOK}"\n')
 
@@ -464,24 +464,24 @@ def run_notify_tests(env, root):
     code = s.wait()
     s.stop()
     messages = sent_messages(calls)
-    check("--test-notify envoie un message", code == 0 and len(messages) == 1 and "Test des alertes" in messages[0]["content"]
+    check("--test-notify sends a message", code == 0 and len(messages) == 1 and "Test des alertes" in messages[0]["content"]
           and messages[0]["url"] == WEBHOOK and b"1049h" not in s.output, f"code={code} {messages}")
     clear(calls)
     s = Session(dict(env, FAKE_CURL_EXIT="22"), args=("--test-notify",))
     code = s.wait()
     s.stop()
-    check("--test-notify signale un échec", code == 1 and b"erreur simul" in s.output and b"code 22" in s.output,
+    check("--test-notify reports a failure", code == 1 and b"erreur simul" in s.output and b"code 22" in s.output,
           f"code={code} {s.output!r}")
     clear(calls)
     s = Session(dict(env, PATH=camera), args=("--test-notify",))
-    check("--test-notify sans curl", s.wait() == 1 and b"curl" in s.output, repr(s.output))
+    check("--test-notify without curl", s.wait() == 1 and b"curl" in s.output, repr(s.output))
     s.stop()
     s = Session(dict(env, XDG_CONFIG_HOME=os.path.join(root, "absent")), args=("--test-notify",))
-    check("--test-notify sans webhook explique quoi faire", s.wait() == 1 and b"discord_webhook =" in s.output,
+    check("--test-notify without a webhook explains what to do", s.wait() == 1 and b"discord_webhook =" in s.output,
           repr(s.output))
     s.stop()
     s = Session(env, args=("--test-notify", "-a"))
-    check("--test-notify ne se combine pas avec -a", s.wait() == 2)
+    check("--test-notify cannot be combined with -a", s.wait() == 2)
     s.stop()
 
 
@@ -505,27 +505,27 @@ def run_english_tests(env, root):
     code = s.wait()
     s.stop()
     text = s.output.decode(errors="replace")
-    check("anglais : se déverrouille", code == 0, f"code={code}")
+    check("English: unlocks", code == 0, f"code={code}")
     for expected in ("This console is locked", "locked at", "Password", "Enter: submit", "Checking...", "Wrong password",
                      "2 failures", "Unlocked", "2 attempts while locked", 'unknown setting "color"'):
-        check(f"anglais : affiche « {expected} »", expected in text, text[-600:])
-    check("anglais : aucun texte français à l'écran", not accented(text), text)
+        check(f"English: displays '{expected}'", expected in text, text[-600:])
+    check("English: no French text on screen", not accented(text), text)
     contents = [m["content"] for m in sent_messages(calls)]
-    check("anglais : alertes Discord", len(contents) == 4 and any("Session locked" in c for c in contents)
+    check("English: Discord alerts", len(contents) == 4 and any("Session locked" in c for c in contents)
           and any("Session unlocked" in c and "Attempts: 2" in c for c in contents)
           and not any(accented(c) for c in contents), str(contents))
     clear(calls)
 
     # The first non-empty variable wins, and any other language gets English
-    for name, changes, expected in (("LC_ALL passe avant LC_MESSAGES", {"LC_ALL": "C.UTF-8", "LC_MESSAGES": "fr_FR.UTF-8"}, "Usage: "),
-                                    ("LANG suffit", {"LANG": "fr_FR.UTF-8"}, "Utilisation : "),
-                                    ("LANG=fr suffit", {"LANG": "fr"}, "Utilisation : "),
-                                    ("une autre langue donne l'anglais", {"LANG": "de_DE.UTF-8"}, "Usage: "),
-                                    ("le frioulan n'est pas du français", {"LANG": "fur_IT"}, "Usage: ")):
+    for name, changes, expected in (("LC_ALL takes precedence over LC_MESSAGES", {"LC_ALL": "C.UTF-8", "LC_MESSAGES": "fr_FR.UTF-8"}, "Usage: "),
+                                    ("LANG is enough", {"LANG": "fr_FR.UTF-8"}, "Utilisation : "),
+                                    ("LANG=fr is enough", {"LANG": "fr"}, "Utilisation : "),
+                                    ("any other language gets English", {"LANG": "de_DE.UTF-8"}, "Usage: "),
+                                    ("Friulian is not French", {"LANG": "fur_IT"}, "Usage: ")):
         s = Session(dict(env, **changes), args=("-h",))
         s.wait()
         s.stop()
-        check(f"langue : {name}", expected in s.output.decode(errors="replace"), repr(s.output[:100]))
+        check(f"language: {name}", expected in s.output.decode(errors="replace"), repr(s.output[:100]))
 
 
 def run_tests(env, root):
@@ -535,35 +535,35 @@ def run_tests(env, root):
     # Screen and wrong password
     s = Session(env)
     screen = s.read(0.5).decode(errors="replace")
-    check("affiche l'écran de verrouillage", "Cette console est verrouillée" in screen, screen)
-    check("passe sur l'écran alternatif", "\x1b[?1049h" in screen)
-    check("cadre arrondi hors console", "╭" in screen)
-    check("logo en dégradé", "██╗" in screen and "\x1b[38;" in screen)
-    check("barre entre le logo et l'heure", "── & ──" in screen)
+    check("displays the lock screen", "Cette console est verrouillée" in screen, screen)
+    check("switches to the alternate screen", "\x1b[?1049h" in screen)
+    check("rounded frame outside the console", "╭" in screen)
+    check("gradient logo", "██╗" in screen and "\x1b[38;" in screen)
+    check("bar between the logo and the clock", "── & ──" in screen)
     s.send("mauvais")
     screen = s.send("\r")
     screen += s.read(0.5).decode(errors="replace")
-    check("refuse un mauvais mot de passe", s.alive())
-    check("signale l'échec", "Mot de passe incorrect" in screen, screen)
+    check("refuses a wrong password", s.alive())
+    check("reports the failure", "Mot de passe incorrect" in screen, screen)
     screen = s.send("encore\r") + s.read(0.5).decode(errors="replace")
-    check("compte les échecs", "2 échecs" in screen, screen)
-    check("n'affiche jamais la saisie", b"mauvais" not in s.output and b"encore" not in s.output)
+    check("counts failures", "2 échecs" in screen, screen)
+    check("never displays what is typed", b"mauvais" not in s.output and b"encore" not in s.output)
 
     # Empty input
     before = s.alive()
     screen = s.send("\r\r\r")
-    check("une saisie vide ne compte pas", before and s.alive() and "3 échecs" not in screen)
+    check("empty input does not count", before and s.alive() and "3 échecs" not in screen)
 
     # Signals and keyboard shortcuts
     s.send("\x03\x1a\x1c\x04")
-    check("Ctrl-C, Ctrl-Z, Ctrl-\\ et Ctrl-D ne déverrouillent pas", s.alive())
+    check("Ctrl-C, Ctrl-Z, Ctrl-\\ and Ctrl-D do not unlock", s.alive())
     s.send("\x15")
     for signum in (signal.SIGINT, signal.SIGQUIT, signal.SIGTSTP, signal.SIGTERM):
         os.kill(s.pid, signum)
     s.read(0.2)
-    check("les signaux ne déverrouillent pas", s.alive())
+    check("signals do not unlock", s.alive())
     pid, status = os.waitpid(s.pid, os.WNOHANG | os.WUNTRACED)
-    check("le processus n'est pas suspendu", pid == 0, str(status))
+    check("the process is not suspended", pid == 0, str(status))
 
     # Editing: the correct password must be reconstructed despite stray keys
     s.send("\x15zzz\x7f\x7f\x7f")          # erasing
@@ -576,8 +576,8 @@ def run_tests(env, root):
     s.send(b"\x1bx")                        # Alt+x is ignored
     s.send(PASSWORD[3:] + "\r")
     code = s.wait()
-    check("déverrouille avec le bon mot de passe", code == 0, f"code={code}")
-    check("quitte l'écran alternatif et rend le curseur",
+    check("unlocks with the correct password", code == 0, f"code={code}")
+    check("leaves the alternate screen and restores the cursor",
           b"\x1b[?25h\x1b[?1049l" in s.output)
     s.stop()
 
@@ -594,11 +594,11 @@ def run_tests(env, root):
         os.execve(BINARY, [BINARY], env)
     time.sleep(0.4)
     during = termios.tcgetattr(slave)
-    check("désactive écho et signaux pendant le verrou",
+    check("disables echo and signals while locked",
           not during[3] & (termios.ECHO | termios.ISIG | termios.ICANON))
     os.write(master, (PASSWORD + "\r").encode())
     _, status = os.waitpid(pid, 0)
-    check("restaure le terminal", termios.tcgetattr(slave) == before)
+    check("restores the terminal", termios.tcgetattr(slave) == before)
     os.close(slave)
     os.close(master)
 
@@ -613,7 +613,7 @@ def run_tests(env, root):
         if pid:
             code = os.waitstatus_to_exitcode(status)
         time.sleep(0.02)
-    check("quitte quand le terminal disparaît", code is not None, f"code={code}")
+    check("exits when the terminal disappears", code is not None, f"code={code}")
     if code is None:
         os.kill(s.pid, signal.SIGKILL)
         os.waitpid(s.pid, 0)
@@ -621,22 +621,22 @@ def run_tests(env, root):
     # The full screen must fit in a standard terminal
     s = Session(env, rows=24, cols=80)
     screen = s.read(0.4).decode(errors="replace")
-    check("écran complet sur 80x24", "── & ──" in screen and "╭" in screen and "valider" in screen, screen[:200])
+    check("full screen fits in 80x24", "── & ──" in screen and "╭" in screen and "valider" in screen, screen[:200])
     s.stop()
 
     # Resizing and small terminals
     s = Session(env, rows=10, cols=30)
     screen = s.read(0.4).decode(errors="replace")
-    check("mode compact sur un petit terminal", "╭" not in screen and "verrouill" in screen, screen)
+    check("compact mode on a small terminal", "╭" not in screen and "verrouill" in screen, screen)
     fcntl.ioctl(s.master, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     screen = s.read(1.3).decode(errors="replace")
-    check("redessine après un redimensionnement", "╭" in screen, screen)
+    check("redraws after a resize", "╭" in screen, screen)
     s.stop()
     s = Session(env, rows=2, cols=8)
     s.read(0.3)
     s.send(PASSWORD + "\r")
     code = s.wait()
-    check("reste utilisable sur un minuscule terminal", code == 0, f"code={code}")
+    check("stays usable on a tiny terminal", code == 0, f"code={code}")
     s.stop()
 
     # During a slow verification: the spinner turns and the lock holds
@@ -646,80 +646,80 @@ def run_tests(env, root):
     os.write(s.master, b"faux\r")
     screen = s.read(0.7).decode(errors="replace")
     frames = {c for c in "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" if c in screen}
-    check("l'indicateur d'attente s'anime", len(frames) >= 3 and "Vérification" in screen, screen[:300])
+    check("the spinner is animated", len(frames) >= 3 and "Vérification" in screen, screen[:300])
     # A single full repaint is still normal: the whole screen is redrawn when the minute changes.
-    check("seule la ligne de l'indicateur est redessinée", screen.count("\x1b[2J") <= 1, str(screen.count("\x1b[2J")))
+    check("only the spinner line is redrawn", screen.count("\x1b[2J") <= 1, str(screen.count("\x1b[2J")))
     os.kill(s.pid, signal.SIGINT)
     screen = s.read(0.8).decode(errors="replace")
-    check("reste verrouillé après une vérification lente", s.alive() and "incorrect" in screen, screen[:300])
+    check("stays locked after a slow verification", s.alive() and "incorrect" in screen, screen[:300])
     s.send(PASSWORD + "\r")
     code = s.wait(4.0)
-    check("le bon mot de passe passe après l'indicateur", code == 0 and "Déverrouillé".encode() in s.output, f"code={code}")
+    check("the correct password works after the spinner", code == 0 and "Déverrouillé".encode() in s.output, f"code={code}")
     s.stop()
 
     # Module messages and visible input (a one-time code, for example)
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "prompts")))
     screen = s.read(0.5).decode(errors="replace")
-    check("affiche les messages du module PAM", "Alerte du module" in screen and "Information du module" in screen, screen[-300:])
-    check("affiche la question du module", "Code de test" in screen, screen[-300:])
+    check("displays messages from the PAM module", "Alerte du module" in screen and "Information du module" in screen, screen[-300:])
+    check("displays the module's prompt", "Code de test" in screen, screen[-300:])
     screen = s.send("42")
-    check("montre une saisie visible", "42" in screen, screen)
+    check("shows visible input", "42" in screen, screen)
     screen = s.send("\x7f\x7f9\r") + s.read(0.3).decode(errors="replace")
-    check("refuse un mauvais code", s.alive() and "incorrect" in screen, screen[-300:])
+    check("refuses a wrong code", s.alive() and "incorrect" in screen, screen[-300:])
     s.send("4242\r")
     code = s.wait()
-    check("accepte le bon code", code == 0, f"code={code}")
+    check("accepts the correct code", code == 0, f"code={code}")
     s.stop()
 
     # A broken PAM stack must never unlock
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "broken")))
     s.read(0.3)
     screen = s.send("nimportequoi\r") + s.read(0.5).decode(errors="replace")
-    check("reste verrouillé si PAM est en erreur", s.alive())
-    check("affiche l'erreur PAM", "incorrect" not in screen and "chec" not in screen and "error" in screen.lower(), screen)
+    check("stays locked if PAM fails", s.alive())
+    check("displays the PAM error", "incorrect" not in screen and "chec" not in screen and "error" in screen.lower(), screen)
     s.stop()
 
     # PAM denying without prompting: no full-speed loop
     s = Session(dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "silent")))
     s.read(3.0)
-    check("reste verrouillé si PAM refuse tout", s.alive())
-    check("ne boucle pas à vide", b"3 \xc3\xa9checs" not in s.output and b"incorrect" in s.output, repr(s.output[-200:]))
+    check("stays locked if PAM denies everything", s.alive())
+    check("does not busy-loop", b"3 \xc3\xa9checs" not in s.output and b"incorrect" in s.output, repr(s.output[-200:]))
     s.stop()
 
     # Refusals before locking
     s = Session(env, args=("-a",))
     code = s.wait()
-    check("-a refuse un terminal qui n'est pas une console", code == 1 and b"console virtuelle" in s.output
+    check("-a refuses a terminal that is not a console", code == 1 and b"console virtuelle" in s.output
           and b"1049h" not in s.output, f"code={code} {s.output!r}")
     s.stop()
 
     s = Session(env, background=True)
     code = s.wait()
-    check("refuse de tourner en arrière-plan", b"premier plan" in s.output and b"1049h" not in s.output,
+    check("refuses to run in the background", b"premier plan" in s.output and b"1049h" not in s.output,
           f"{s.output!r}")
     s.stop()
 
     no_service = dict(env, VKEEP_TEST_PAM_DIR=os.path.join(root, "absent"))
     s = Session(no_service)
     code = s.wait()
-    check("refuse de verrouiller sans service PAM", code == 1 and b"1049h" not in s.output,
+    check("refuses to lock without a PAM service", code == 1 and b"1049h" not in s.output,
           f"code={code} {s.output!r}")
     s.stop()
 
     s = Session(env, args=("--camera=/dev/video0",))
-    check("--camera sans -a est refusé", s.wait() == 2 and b"1049h" not in s.output)
+    check("--camera without -a is refused", s.wait() == 2 and b"1049h" not in s.output)
     s.stop()
     s = Session(env, args=("-p",))
-    check("l'ancienne option -p n'existe plus", s.wait() == 2)
+    check("the old -p option no longer exists", s.wait() == 2)
     s.stop()
     s = Session(env, args=("--inconnu",))
-    check("rejette une option inconnue", s.wait() == 2)
+    check("rejects an unknown option", s.wait() == 2)
     s.stop()
     s = Session(env, args=("--version",))
-    check("affiche la version", s.wait() == 0 and b"vKeep " in s.output and b"1049h" not in s.output)
+    check("prints the version", s.wait() == 0 and b"vKeep " in s.output and b"1049h" not in s.output)
     s.stop()
     s = Session(env, args=("-h",))
-    check("affiche l'aide", s.wait() == 0 and b"--all" in s.output)
+    check("prints the help", s.wait() == 0 and b"--all" in s.output)
     s.stop()
 
 
