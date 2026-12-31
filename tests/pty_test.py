@@ -313,6 +313,20 @@ def sent_messages(calls, timeout=2.0):
     return messages
 
 
+def child_states(parent):
+    """L'état (R, S, Z...) de chaque processus fils."""
+    states = []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                state, ppid = f.read().rpartition(")")[2].split()[:2]
+        except OSError:
+            continue  # terminé entre-temps
+        if int(ppid) == parent:
+            states.append(state)
+    return states
+
+
 def clear(calls):
     for name in os.listdir(calls):
         os.remove(os.path.join(calls, name))
@@ -392,9 +406,12 @@ def run_notify_tests(env, root):
     check("détection : une alerte par tentative", len(attempt) == 1, str(attempt))
     clear(calls)
 
-    # Terminal fermé : on le sait aussi
+    # Envoi terminé pendant le verrou, sans photo en cours ; puis terminal fermé : on le sait aussi
     s = Session(env)
-    s.read(0.3)
+    sent = sent_messages(calls)
+    s.read(1.5)  # l'écran se réveille chaque seconde
+    children = child_states(s.pid)
+    check("un envoi terminé ne reste pas en zombie", len(sent) == 1 and s.alive() and children == [], str(children))
     s.stop()
     contents = [m["content"] for m in sent_messages(calls)]
     check("alerte si le verrou s'arrête sans mot de passe", any("terminal a été fermé" in c for c in contents), str(contents))

@@ -168,6 +168,7 @@ std::string AttemptLog::start_photo(const std::string& stamp, std::string& probl
 }
 
 void AttemptLog::poll() {
+    notifier_.poll(); // même sans capture : les envois finis ne doivent pas rester en zombies
     if (capture_ == -1)
         return;
     // Jamais waitpid(-1) : PAM attend ses propres processus.
@@ -178,7 +179,6 @@ void AttemptLog::poll() {
     } else if (Clock::now() - capture_started_ > CAPTURE_TIMEOUT) {
         stop_capture();
     }
-    notifier_.poll();
 }
 
 void AttemptLog::finish() {
