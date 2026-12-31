@@ -9,25 +9,27 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+#include "i18n.hpp"
+
 Tty::Tty() {
     const char* name = ttyname(STDIN_FILENO);
     if (name == nullptr)
-        throw std::runtime_error("l'entrée standard n'est pas un terminal");
+        throw std::runtime_error(tr("standard input is not a terminal", "l'entrée standard n'est pas un terminal"));
     path_ = name;
 
     // /dev/tty rather than its real path: after su, the latter belongs to someone else.
     fd_ = open("/dev/tty", O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (fd_ < 0)
-        throw std::runtime_error("aucun terminal de contrôle");
+        throw std::runtime_error(tr("no controlling terminal", "aucun terminal de contrôle"));
 
     // In the background, the shell would keep control and the lock would be useless.
     if (tcgetpgrp(fd_) != getpgrp()) {
         close(fd_);
-        throw std::runtime_error("le programme doit tourner au premier plan de son terminal");
+        throw std::runtime_error(tr("the program must run in the foreground of its terminal", "le programme doit tourner au premier plan de son terminal"));
     }
     if (tcgetattr(fd_, &saved_) != 0) {
         close(fd_);
-        throw std::runtime_error("impossible de lire la configuration du terminal");
+        throw std::runtime_error(tr("cannot read the terminal settings", "impossible de lire la configuration du terminal"));
     }
 }
 
@@ -44,7 +46,7 @@ void Tty::enter_raw_mode() {
     raw.c_cc[VMIN] = 1;
     raw.c_cc[VTIME] = 0;
     if (tcsetattr(fd_, TCSAFLUSH, &raw) != 0)
-        throw std::runtime_error("impossible de configurer le terminal");
+        throw std::runtime_error(tr("cannot configure the terminal", "impossible de configurer le terminal"));
     raw_ = true;
 }
 

@@ -132,7 +132,8 @@ def main():
     with tempfile.TemporaryDirectory() as root:
         make_pam_dir(root)
         env = {"VKEEP_TEST_PAM_DIR": root, "PATH": os.environ["PATH"], "TERM": "xterm-256color",
-               "LANG": "C.UTF-8", "TZ": "UTC", "XDG_STATE_HOME": os.path.join(root, "state"),
+               # LC_MESSAGES alone: the French locale does not have to exist on the machine.
+               "LANG": "C.UTF-8", "LC_MESSAGES": "fr_FR.UTF-8", "TZ": "UTC", "XDG_STATE_HOME": os.path.join(root, "state"),
                # Never the real configuration: the tests would post to the real channel.
                "XDG_CONFIG_HOME": os.path.join(root, "no-config")}
         run_tests(env, root)
@@ -484,9 +485,53 @@ def run_notify_tests(env, root):
     s.stop()
 
 
+def run_english_tests(env, root):
+    """Everything vKeep displays or sends on a system that is not in French."""
+    def accented(text):
+        return any(c in "éèêàçùîôÉÀ«»" for c in text)
+
+    calls = os.path.join(root, "curl-calls")
+    clear(calls)
+    config_home = write_config(root, "config-english", f"discord_webhook = {WEBHOOK}\ncolor = red\n")
+    env = dict(env, LC_MESSAGES="", XDG_CONFIG_HOME=config_home, XDG_STATE_HOME=os.path.join(root, "english-state"),
+               PATH=f"{os.path.join(root, 'curl-bin')}:{env['PATH']}")
+    s = Session(env)
+    s.read(0.4)
+    s.send("faux\r")
+    s.read(0.4)
+    s.send("faux\r")
+    s.read(0.4)
+    s.send(PASSWORD + "\r")
+    code = s.wait()
+    s.stop()
+    text = s.output.decode(errors="replace")
+    check("anglais : se déverrouille", code == 0, f"code={code}")
+    for expected in ("This console is locked", "locked at", "Password", "Enter: submit", "Checking...", "Wrong password",
+                     "2 failures", "Unlocked", "2 attempts while locked", 'unknown setting "color"'):
+        check(f"anglais : affiche « {expected} »", expected in text, text[-600:])
+    check("anglais : aucun texte français à l'écran", not accented(text), text)
+    contents = [m["content"] for m in sent_messages(calls)]
+    check("anglais : alertes Discord", len(contents) == 4 and any("Session locked" in c for c in contents)
+          and any("Session unlocked" in c and "Attempts: 2" in c for c in contents)
+          and not any(accented(c) for c in contents), str(contents))
+    clear(calls)
+
+    # The first non-empty variable wins, and any other language gets English
+    for name, changes, expected in (("LC_ALL passe avant LC_MESSAGES", {"LC_ALL": "C.UTF-8", "LC_MESSAGES": "fr_FR.UTF-8"}, "Usage: "),
+                                    ("LANG suffit", {"LANG": "fr_FR.UTF-8"}, "Utilisation : "),
+                                    ("LANG=fr suffit", {"LANG": "fr"}, "Utilisation : "),
+                                    ("une autre langue donne l'anglais", {"LANG": "de_DE.UTF-8"}, "Usage: "),
+                                    ("le frioulan n'est pas du français", {"LANG": "fur_IT"}, "Usage: ")):
+        s = Session(dict(env, **changes), args=("-h",))
+        s.wait()
+        s.stop()
+        check(f"langue : {name}", expected in s.output.decode(errors="replace"), repr(s.output[:100]))
+
+
 def run_tests(env, root):
     run_photo_tests(env, root)
     run_notify_tests(env, root)
+    run_english_tests(env, root)
     # Screen and wrong password
     s = Session(env)
     screen = s.read(0.5).decode(errors="replace")

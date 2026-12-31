@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "frontend.hpp"
+#include "i18n.hpp"
 
 namespace {
 
@@ -95,7 +96,7 @@ AuthResult authenticate(const std::string& user, const std::string& tty, Fronten
 #endif
     int status = pam_start_confdir(SERVICE_NAME, user.c_str(), &conversation, confdir, &handle);
     if (status != PAM_SUCCESS)
-        return {AuthOutcome::Failed, "Impossible de démarrer PAM"};
+        return {AuthOutcome::Failed, tr("Cannot start PAM", "Impossible de démarrer PAM")};
 
     pam_set_item(handle, PAM_TTY, tty.c_str());
     status = pam_authenticate(handle, 0);

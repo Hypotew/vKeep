@@ -61,7 +61,7 @@ vKeep/scripts/install.sh
 To unlock, type your account password. `vkeep -a` must be run from a virtual console (`Ctrl-Alt-F3`,
 for example), not from a graphical terminal.
 
-vKeep's interface is currently in French.
+vKeep and its install scripts follow your system language: French on a French system, English otherwise.
 
 ## Discord alerts
 

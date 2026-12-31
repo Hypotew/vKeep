@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdio>
 
+#include "i18n.hpp"
+
 namespace {
 
 constexpr const char* RESET = "\033[0m";
@@ -42,11 +44,16 @@ constexpr std::array<const char*, 6> COLON{"   ", "██╗", "╚═╝", "█
 constexpr std::array<const char*, 10> SPINNER{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
 constexpr std::array<const char*, 4> CONSOLE_SPINNER{"|", "/", "-", "\\"};
 
-constexpr std::array<const char*, 7> DAYS{"dimanche", "lundi",    "mardi", "mercredi",
-                                          "jeudi",    "vendredi", "samedi"};
-constexpr std::array<const char*, 12> MONTHS{"janvier", "février", "mars",     "avril",
-                                             "mai",     "juin",    "juillet",  "août",
-                                             "septembre", "octobre", "novembre", "décembre"};
+constexpr std::array<const char*, 7> DAYS_EN{"Sunday",   "Monday", "Tuesday", "Wednesday",
+                                             "Thursday", "Friday", "Saturday"};
+constexpr std::array<const char*, 12> MONTHS_EN{"January",   "February", "March",    "April",
+                                                "May",       "June",     "July",     "August",
+                                                "September", "October",  "November", "December"};
+constexpr std::array<const char*, 7> DAYS_FR{"dimanche", "lundi",    "mardi", "mercredi",
+                                             "jeudi",    "vendredi", "samedi"};
+constexpr std::array<const char*, 12> MONTHS_FR{"janvier", "février", "mars",     "avril",
+                                                "mai",     "juin",    "juillet",  "août",
+                                                "septembre", "octobre", "novembre", "décembre"};
 
 struct Rgb {
     int r, g, b;
@@ -192,13 +199,17 @@ std::string clock_text(const std::tm& time) {
 }
 
 std::string date_text(const std::tm& now) {
-    return std::string(DAYS[static_cast<std::size_t>(now.tm_wday)]) + " " +
-           std::to_string(now.tm_mday) + " " + MONTHS[static_cast<std::size_t>(now.tm_mon)];
+    const auto day = static_cast<std::size_t>(now.tm_wday);
+    const auto month = static_cast<std::size_t>(now.tm_mon);
+    const std::string number = std::to_string(now.tm_mday);
+    if (french())
+        return std::string(DAYS_FR[day]) + " " + number + " " + MONTHS_FR[month];
+    return std::string(DAYS_EN[day]) + ", " + MONTHS_EN[month] + " " + number;
 }
 
 std::string title_text(const ScreenState& state) {
-    return state.all_consoles ? "Toutes les consoles sont verrouillées"
-                              : "Cette console est verrouillée";
+    return state.all_consoles ? tr("All consoles are locked", "Toutes les consoles sont verrouillées")
+                              : tr("This console is locked", "Cette console est verrouillée");
 }
 
 std::string field_line(const ScreenState& state, int width) {
@@ -229,7 +240,7 @@ std::string status_line(const ScreenState& state, int width) {
         const char* frame = state.console
                                 ? CONSOLE_SPINNER[state.spinner_frame % CONSOLE_SPINNER.size()]
                                 : SPINNER[state.spinner_frame % SPINNER.size()];
-        return "  " + paint(state, VIOLET, frame) + " Vérification...";
+        return "  " + paint(state, VIOLET, frame) + tr(" Checking...", " Vérification...");
     }
     switch (state.status_kind) {
     case StatusKind::Error:
@@ -269,7 +280,7 @@ std::vector<std::string> full_layout(const ScreenState& state, const std::tm& no
     lines.emplace_back();
     lines.push_back(center(paint(state, GREY, title_text(state)), BLOCK_WIDTH));
     lines.push_back(center(paint(state, GREY, fit(state.user + " · " + state.tty + " · " + date_text(now) +
-                                                      " · verrouillé à " + clock_text(state.locked_at),
+                                                      tr(" · locked at ", " · verrouillé à ") + clock_text(state.locked_at),
                                                   BLOCK_WIDTH)),
                            BLOCK_WIDTH));
     lines.emplace_back();
@@ -279,7 +290,7 @@ std::vector<std::string> full_layout(const ScreenState& state, const std::tm& no
     lines.push_back(box_row(field_line(state, BOX_WIDTH - 2)));
     lines.push_back("  " + paint(state, GREY, bottom_left + repeat("─", BOX_WIDTH) + bottom_right));
     lines.push_back(status_line(state, BLOCK_WIDTH));
-    lines.push_back("    " + paint(state, GREY, "Entrée : valider · Échap : effacer"));
+    lines.push_back("    " + paint(state, GREY, tr("Enter: submit · Esc: clear", "Entrée : valider · Échap : effacer")));
     return lines;
 }
 
